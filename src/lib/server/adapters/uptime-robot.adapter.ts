@@ -85,8 +85,10 @@ export class UptimeRobotAdapter implements MonitoringAdapter {
 	/** In-memory active incidents registry (currently DOWN monitors) to preserve startedAt */
 	private downMonitors: Map<string, ActiveIncidentInfo> = new Map();
 
-	/** Rolling history of resolved incidents (max 24h) */
+	/** Rolling history of resolved incidents (max 24h, bounded) */
 	private resolvedIncidents: NormalizedIncident[] = [];
+	private static readonly INCIDENT_RETENTION_MS = 24 * 60 * 60 * 1000;
+	private static readonly MAX_RESOLVED_INCIDENTS = 1000;
 
 	/**
 	 * Initializes adapter with provided configuration.
@@ -224,6 +226,9 @@ export class UptimeRobotAdapter implements MonitoringAdapter {
 				}
 			}
 
+			// Purge resolved incidents older than 24h on every poll cycle to prevent unbounded RAM growth
+			this.purgeResolvedIncidents();
+
 			this.cachedProbes = newProbesMap;
 			return Array.from(this.cachedProbes.values());
 		} catch (err: unknown) {
@@ -277,16 +282,28 @@ export class UptimeRobotAdapter implements MonitoringAdapter {
 		}
 
 		// Purge resolved incidents older than 24h
-		const cutoff24h = Date.now() - 24 * 60 * 60 * 1000;
-		this.resolvedIncidents = this.resolvedIncidents.filter((inc) => {
-			if (!inc.resolvedAt) return true;
-			return new Date(inc.resolvedAt).getTime() >= cutoff24h;
-		});
+		this.purgeResolvedIncidents();
 
 		// Reverse chronological order (most recent first)
 		return incidents.sort(
 			(a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()
 		);
+	}
+
+	/**
+	 * Purges resolved incidents older than 24h and enforces a hard upper bound in RAM.
+	 */
+	private purgeResolvedIncidents(nowMs = Date.now()): void {
+		const cutoff24h = nowMs - UptimeRobotAdapter.INCIDENT_RETENTION_MS;
+		this.resolvedIncidents = this.resolvedIncidents.filter((inc) => {
+			if (!inc.resolvedAt) return true;
+			return new Date(inc.resolvedAt).getTime() >= cutoff24h;
+		});
+		if (this.resolvedIncidents.length > UptimeRobotAdapter.MAX_RESOLVED_INCIDENTS) {
+			this.resolvedIncidents = this.resolvedIncidents.slice(
+				-UptimeRobotAdapter.MAX_RESOLVED_INCIDENTS
+			);
+		}
 	}
 
 	/**

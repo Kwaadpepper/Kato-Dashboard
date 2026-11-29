@@ -8,6 +8,9 @@ import type { RequestHandler } from './$types';
 /** Memory cache TTL (2 minutes in ms) to preserve API call quotas */
 const CACHE_TTL_MS = 2 * 60 * 1000;
 
+/** Upper bound on cached probe histories to prevent unbounded RAM growth */
+const MAX_CACHE_ENTRIES = 500;
+
 interface CachedEntry {
 	timestamp: number;
 	incidents: NormalizedIncident[];
@@ -15,6 +18,32 @@ interface CachedEntry {
 
 /** In-memory cache of individual histories by probe ID */
 const historyCache = new Map<string, CachedEntry>();
+
+/**
+ * Purges expired cache entries and enforces the maximum cache size (FIFO eviction).
+ */
+function setCachedHistory(probeId: string, incidents: NormalizedIncident[], now: number): void {
+	for (const [key, entry] of historyCache) {
+		if (now - entry.timestamp >= CACHE_TTL_MS) {
+			historyCache.delete(key);
+		}
+	}
+
+	if (historyCache.has(probeId)) {
+		historyCache.delete(probeId);
+	}
+
+	while (historyCache.size >= MAX_CACHE_ENTRIES) {
+		const oldestKey = historyCache.keys().next().value;
+		if (oldestKey === undefined) break;
+		historyCache.delete(oldestKey);
+	}
+
+	historyCache.set(probeId, {
+		timestamp: now,
+		incidents
+	});
+}
 
 export const GET: RequestHandler = async ({ params, cookies }) => {
 	// Access control when authentication is enabled
@@ -34,12 +63,15 @@ export const GET: RequestHandler = async ({ params, cookies }) => {
 
 	// 1. Check memory cache
 	const cached = historyCache.get(probeId);
-	if (cached && now - cached.timestamp < CACHE_TTL_MS) {
-		return json({
-			probeId,
-			source: 'cache',
-			incidents: cached.incidents
-		});
+	if (cached) {
+		if (now - cached.timestamp < CACHE_TTL_MS) {
+			return json({
+				probeId,
+				source: 'cache',
+				incidents: cached.incidents
+			});
+		}
+		historyCache.delete(probeId);
 	}
 
 	let incidents: NormalizedIncident[] = [];
@@ -72,11 +104,8 @@ export const GET: RequestHandler = async ({ params, cookies }) => {
 		);
 	}
 
-	// 4. Cache in memory
-	historyCache.set(probeId, {
-		timestamp: now,
-		incidents
-	});
+	// 4. Cache in memory (bounded + TTL-pruned)
+	setCachedHistory(probeId, incidents, now);
 
 	return json({
 		probeId,

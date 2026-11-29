@@ -1,8 +1,8 @@
-import { registerAdapter, setActiveAdapter } from '#lib/server/adapter';
+import { clearAdapters, registerAdapter, setActiveAdapter } from '#lib/server/adapter';
 import { createAndInitAdapter } from '#lib/server/adapters/factory';
 import { isAuthEnabled, isValidSession, SESSION_COOKIE_NAME } from '#lib/server/auth';
 import { loadAdaptersConfig } from '#lib/server/config';
-import { startMultiPolling } from '#lib/server/poller';
+import { startMultiPolling, type StopPolling } from '#lib/server/poller';
 import { store } from '#lib/server/store';
 import type { MonitoringAdapter } from '#lib/types';
 import { redirect } from '@sveltejs/kit';
@@ -12,10 +12,21 @@ import type { Handle } from '@sveltejs/kit/hooks';
 // SERVER STARTUP INITIALIZATION
 // ============================================================================
 
+const katoGlobal = globalThis as typeof globalThis & {
+	__katoStopPolling?: StopPolling;
+};
+
 /**
  * Instantiates, initializes and starts background polling for all configured adapters.
  */
 async function bootstrap(): Promise<void> {
+	// Stop any previous pollers if hooks.server.ts is reloaded (e.g. Vite HMR)
+	if (katoGlobal.__katoStopPolling) {
+		katoGlobal.__katoStopPolling();
+		katoGlobal.__katoStopPolling = undefined;
+	}
+	clearAdapters();
+
 	const adapterConfigs = loadAdaptersConfig(process.env);
 	console.log(`[Kato] Loading ${adapterConfigs.length} configured adapter instance(s)...`);
 
@@ -42,8 +53,8 @@ async function bootstrap(): Promise<void> {
 	// Set primary adapter for legacy endpoints
 	setActiveAdapter(initializedAdapters[0]);
 
-	// Start independent background pollers
-	startMultiPolling(initializedAdapters, store);
+	// Start independent background pollers and retain stopper to avoid duplicate intervals on reload
+	katoGlobal.__katoStopPolling = startMultiPolling(initializedAdapters, store);
 	console.log(`[Kato] Multi-polling active for ${initializedAdapters.length} adapter(s).`);
 }
 

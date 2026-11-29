@@ -5,6 +5,13 @@ import crypto from 'node:crypto';
  */
 export const SESSION_COOKIE_NAME = 'kato-session';
 
+/** Session lifetime in seconds (30 days, aligned with cookie maxAge) */
+export const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
+const SESSION_TTL_MS = SESSION_MAX_AGE_SECONDS * 1000;
+
+/** Upper bound on concurrent in-memory sessions to prevent unbounded RAM growth */
+export const MAX_ACTIVE_SESSIONS = 1000;
+
 /** Cryptographic salt length (16 bytes) */
 const SALT_LEN = 16;
 /** Scrypt derived key length (64 bytes) */
@@ -97,31 +104,58 @@ export function verifyConfiguredPassword(input: string): boolean {
 // ============================================================================
 
 /**
- * In-memory (RAM) registry of active session tokens.
- * Complies with project rule: restart = reset.
+ * In-memory (RAM) registry of active session tokens mapped to their expiration timestamp (ms).
+ * Complies with project rule: restart = reset, while bounding RAM via TTL and max capacity.
  */
-const activeSessions = new Set<string>();
+const activeSessions = new Map<string, number>();
 
 /**
- * Generates a new secure random session token (UUID v4) and registers it.
+ * Removes expired sessions from the in-memory registry.
+ */
+function pruneExpiredSessions(now = Date.now()): void {
+	for (const [token, expiresAt] of activeSessions) {
+		if (expiresAt <= now) {
+			activeSessions.delete(token);
+		}
+	}
+}
+
+/**
+ * Generates a new secure random session token (UUID v4) and registers it with a 30-day TTL.
  *
+ * @param now Optional reference timestamp (ms), primarily for testing
  * @returns Created session token
  */
-export function createSession(): string {
+export function createSession(now = Date.now()): string {
+	pruneExpiredSessions(now);
+
+	while (activeSessions.size >= MAX_ACTIVE_SESSIONS) {
+		const oldestToken = activeSessions.keys().next().value;
+		if (!oldestToken) break;
+		activeSessions.delete(oldestToken);
+	}
+
 	const token = crypto.randomUUID();
-	activeSessions.add(token);
+	activeSessions.set(token, now + SESSION_TTL_MS);
 	return token;
 }
 
 /**
- * Verifies whether a given session token is active.
+ * Verifies whether a given session token is active and not expired.
  *
  * @param token Session token to check
+ * @param now   Optional reference timestamp (ms), primarily for testing
  * @returns true if valid, false otherwise
  */
-export function isValidSession(token: string | undefined | null): boolean {
+export function isValidSession(token: string | undefined | null, now = Date.now()): boolean {
 	if (!token) return false;
-	return activeSessions.has(token);
+	const expiresAt = activeSessions.get(token);
+	if (expiresAt === undefined) return false;
+	if (expiresAt <= now) {
+		activeSessions.delete(token);
+		return false;
+	}
+	return true;
 }
 
 /**
@@ -129,6 +163,20 @@ export function isValidSession(token: string | undefined | null): boolean {
  */
 export function invalidateSession(token: string): void {
 	activeSessions.delete(token);
+}
+
+/**
+ * Returns the number of currently registered in-memory sessions.
+ */
+export function getActiveSessionCount(): number {
+	return activeSessions.size;
+}
+
+/**
+ * Clears all in-memory sessions (useful in test suites).
+ */
+export function clearSessions(): void {
+	activeSessions.clear();
 }
 
 /**

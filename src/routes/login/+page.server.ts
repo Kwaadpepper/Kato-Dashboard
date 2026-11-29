@@ -4,6 +4,7 @@ import {
     isSecureRequest,
     isValidSession,
     SESSION_COOKIE_NAME,
+    SESSION_MAX_AGE_SECONDS,
     verifyConfiguredPassword
 } from '#lib/server/auth';
 import { fail, redirect } from '@sveltejs/kit';
@@ -53,7 +54,7 @@ export const actions: Actions = {
 			httpOnly: true,
 			sameSite: 'strict',
 			secure: isSecureRequest(url, request.headers),
-			maxAge: 30 * 24 * 60 * 60 // 30 days in seconds
+			maxAge: SESSION_MAX_AGE_SECONDS
 		});
 
 		throw redirect(303, '/');
