@@ -2,7 +2,6 @@ import type { MonitoringAdapter } from '../../../types/index.ts';
 import {
 	toIncidentId,
 	type IncidentId,
-	type IncidentType,
 	type StoredIncident
 } from '../../../types/incident.type.ts';
 import {
@@ -77,7 +76,7 @@ const BLUEPRINTS: ServiceBlueprint[] = [
 ];
 
 const GROUPS = ['Production', 'Staging', 'Infrastructure', 'APIs', 'Websites'];
-const CRITICALITIES: Criticality[] = ['critical', 'high', 'medium', 'low'] as Criticality[];
+const CRITICALITIES: Criticality[] = ['critical', 'high', 'medium', 'low'];
 const DEMO_SOURCES = ['kuma-prod', 'kuma-lan', 'uptimerobot'] as const;
 
 /**
@@ -192,7 +191,7 @@ export class MockAdapter implements MonitoringAdapter {
 				uptime7d,
 				lastCheck: now,
 				group: blueprint.group,
-				criticality: blueprint.criticality as Criticality
+				criticality: blueprint.criticality
 			};
 
 			this.probes.set(id, probe);
@@ -204,7 +203,7 @@ export class MockAdapter implements MonitoringAdapter {
 					id: incidentId,
 					probeId: id,
 					probeName: probe.name,
-					type: 'down' as IncidentType,
+					type: 'down',
 					startedAt,
 					resolvedAt: null,
 					duration: null
@@ -221,7 +220,7 @@ export class MockAdapter implements MonitoringAdapter {
 				id: pastIncidentId,
 				probeId: probeOne.id,
 				probeName: probeOne.name,
-				type: 'down' as IncidentType,
+				type: 'down',
 				startedAt,
 				resolvedAt,
 				duration: Temporal.Duration.from({ seconds: 320 }),
@@ -238,7 +237,7 @@ export class MockAdapter implements MonitoringAdapter {
 				id: pastIncId3,
 				probeId: probeThree.id,
 				probeName: probeThree.name,
-				type: 'down' as IncidentType,
+				type: 'down',
 				startedAt,
 				resolvedAt,
 				duration: Temporal.Duration.from({ seconds: 720 }),
@@ -255,7 +254,7 @@ export class MockAdapter implements MonitoringAdapter {
 				id: pastIncId7,
 				probeId: probeSeven.id,
 				probeName: probeSeven.name,
-				type: 'degraded' as IncidentType,
+				type: 'degraded',
 				startedAt,
 				resolvedAt,
 				duration: Temporal.Duration.from({ seconds: 1500 }),
@@ -335,7 +334,7 @@ export class MockAdapter implements MonitoringAdapter {
 							id: incidentId,
 							probeId: probe.id,
 							probeName: probe.name,
-							type: 'down' as IncidentType,
+							type: 'down',
 							startedAt: now,
 							resolvedAt: null,
 							duration: null
@@ -367,18 +366,18 @@ export class MockAdapter implements MonitoringAdapter {
 		const roll = Math.random();
 		switch (current) {
 			case 'down':
-				return (roll < 0.8 ? 'up' : 'degraded') as ProbeStatus;
+				return roll < 0.8 ? 'up' : 'degraded';
 			case 'degraded':
-				return (roll < 0.7 ? 'up' : roll < 0.9 ? 'down' : 'degraded') as ProbeStatus;
+				return roll < 0.7 ? 'up' : roll < 0.9 ? 'down' : 'degraded';
 			case 'paused':
-				return (roll < 0.6 ? 'up' : 'paused') as ProbeStatus;
+				return roll < 0.6 ? 'up' : 'paused';
 			case 'pending':
-				return (roll < 0.8 ? 'up' : 'pending') as ProbeStatus;
+				return roll < 0.8 ? 'up' : 'pending';
 			case 'maintenance':
-				return (roll < 0.7 ? 'up' : 'maintenance') as ProbeStatus;
+				return roll < 0.7 ? 'up' : 'maintenance';
 			case 'up':
 			default:
-				return (roll < 0.5 ? 'degraded' : roll < 0.8 ? 'down' : 'paused') as ProbeStatus;
+				return roll < 0.5 ? 'degraded' : roll < 0.8 ? 'down' : 'paused';
 		}
 	}
 }

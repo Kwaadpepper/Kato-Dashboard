@@ -2,7 +2,6 @@ import {
 	toProbeId,
 	toProbeResponseTime,
 	toProbeSource,
-	type Criticality,
 	type ProbeId,
 	type ProbeResponseTime,
 	type ProbeStatus,
@@ -11,7 +10,7 @@ import {
 } from '../../../types/probe.type.ts';
 import type { Logger } from '../../services/logger.ts';
 import { Temporal } from '../../utils/temporal.ts';
-import { BaseMonitoringAdapter, type RequestError } from '../base.adapter.ts';
+import { AdapterRequestError, BaseMonitoringAdapter } from '../base.adapter.ts';
 import {
 	UPTIME_KUMA_DEFAULT_PREFIX,
 	UPTIME_KUMA_INITIALS,
@@ -59,11 +58,10 @@ export class UptimeKumaAdapter extends BaseMonitoringAdapter {
 				`Connected to ${this.baseUrl}. Monitors found: ${Object.keys(statuses).length}`
 			);
 		} catch (err: unknown) {
-			const reqErr = err as RequestError;
-			if (reqErr?.isAuthError) return;
+			if (err instanceof AdapterRequestError && err.isAuthError) return;
 			this.logger.warn(
 				'Warning during initial validation:',
-				reqErr?.message || String(err)
+				err instanceof Error ? err.message : String(err)
 			);
 		}
 	}
@@ -106,7 +104,7 @@ export class UptimeKumaAdapter extends BaseMonitoringAdapter {
 					uptime7d: null,
 					lastCheck: now,
 					group: null,
-					criticality: 'medium' as Criticality,
+					criticality: 'medium',
 					...(downSince ? { downSince } : {})
 				});
 			}
@@ -117,13 +115,12 @@ export class UptimeKumaAdapter extends BaseMonitoringAdapter {
 
 			return Array.from(this.cachedProbes.values());
 		} catch (err: unknown) {
-			const reqErr = err as RequestError;
-			if (reqErr?.isTimeout) {
+			if (err instanceof AdapterRequestError && err.isTimeout) {
 				this.logger.warn('Timeout reached during polling, preserving last known state.');
 			} else {
 				this.logger.warn(
 					'Network down or API error, preserving last known state:',
-					reqErr?.message || String(err)
+					err instanceof Error ? err.message : String(err)
 				);
 			}
 			return Array.from(this.cachedProbes.values());
@@ -141,14 +138,14 @@ export class UptimeKumaAdapter extends BaseMonitoringAdapter {
 	private mapStatus(value: number): ProbeStatus {
 		switch (value) {
 			case 1:
-				return 'up' as ProbeStatus;
+				return 'up';
 			case 2:
-				return 'pending' as ProbeStatus;
+				return 'pending';
 			case 3:
-				return 'maintenance' as ProbeStatus;
+				return 'maintenance';
 			case 0:
 			default:
-				return 'down' as ProbeStatus;
+				return 'down';
 		}
 	}
 

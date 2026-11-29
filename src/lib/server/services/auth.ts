@@ -3,14 +3,23 @@ import type { ServerAuthConfig } from '../../types/config.type.ts';
 import { configService, type ConfigService } from './config.ts';
 import { logger, type Logger } from './logger.ts';
 
+function scryptAsync(password: string, salt: string, keylen: number): Promise<Buffer> {
+	return new Promise((resolve, reject) => {
+		crypto.scrypt(password, salt, keylen, (err, derivedKey) => {
+			if (err) reject(err);
+			else resolve(derivedKey);
+		});
+	});
+}
+
 /** Cryptographic salt length (16 bytes) */
 const SALT_LEN = 16;
 /** Scrypt derived key length (64 bytes) */
 const KEY_LEN = 64;
 
 /**
- * Handles password hashing/verification, authentication configuration,
- * and HTTPS request detection.
+ * Handles async password hashing/verification (non-blocking scrypt),
+ * authentication configuration, and HTTPS request detection.
  * Reads validated ServerAuthConfig from ConfigService (never touches process.env directly).
  */
 export class AuthService {
@@ -19,6 +28,7 @@ export class AuthService {
 	/** In-memory cached hash of the configured password */
 	private configuredPasswordHash: string | null = null;
 	private configured = false;
+	private configuringPromise: Promise<void> | null = null;
 	private readonly config: Pick<ConfigService, 'getAuth'>;
 	private readonly logger: Logger;
 
@@ -33,45 +43,48 @@ export class AuthService {
 	/**
 	 * Applies validated ServerAuthConfig (called once at server startup in hooks.server.ts).
 	 */
-	public configure(authConfig: ServerAuthConfig): void {
+	public async configure(authConfig: ServerAuthConfig): Promise<void> {
 		this.enabled = authConfig.enabled;
 		if (authConfig.password) {
-			this.configuredPasswordHash = this.hashPassword(authConfig.password);
+			this.configuredPasswordHash = await this.hashPassword(authConfig.password);
 			this.logger.info('Configured password hashed successfully on startup.');
 		} else {
 			this.configuredPasswordHash = null;
 		}
 		this.configured = true;
+		this.configuringPromise = null;
 	}
 
 	/**
 	 * Indicates whether password authentication is enabled on the server.
 	 */
 	public isEnabled(): boolean {
-		this.ensureConfigured();
+		if (!this.configured) {
+			return this.config.getAuth().enabled;
+		}
 		return this.enabled;
 	}
 
 	/**
-	 * Hashes a plaintext password using crypto.scryptSync.
+	 * Hashes a plaintext password asynchronously using crypto.scrypt (non-blocking).
 	 * Output format: `<salt_hex>:<hash_hex>`
 	 */
-	public hashPassword(password: string): string {
+	public async hashPassword(password: string): Promise<string> {
 		const salt = crypto.randomBytes(SALT_LEN).toString('hex');
-		const derivedKey = crypto.scryptSync(password, salt, KEY_LEN);
+		const derivedKey = await scryptAsync(password, salt, KEY_LEN);
 		return `${salt}:${derivedKey.toString('hex')}`;
 	}
 
 	/**
 	 * Verifies a submitted password against a stored `<salt_hex>:<hash_hex>` fingerprint
-	 * in constant time (timingSafeEqual) to prevent timing attacks.
+	 * asynchronously and in constant time (timingSafeEqual) to prevent timing attacks.
 	 */
-	public verifyPassword(input: string, hash: string): boolean {
+	public async verifyPassword(input: string, hash: string): Promise<boolean> {
 		try {
 			const [salt, originalHash] = hash.split(':');
 			if (!salt || !originalHash) return false;
 
-			const derivedKey = crypto.scryptSync(input, salt, KEY_LEN);
+			const derivedKey = await scryptAsync(input, salt, KEY_LEN);
 			const originalBuffer = Buffer.from(originalHash, 'hex');
 
 			if (derivedKey.length !== originalBuffer.length) {
@@ -87,8 +100,8 @@ export class AuthService {
 	/**
 	 * Verifies submitted password against the configured master password hash.
 	 */
-	public verifyConfiguredPassword(input: string): boolean {
-		this.ensureConfigured();
+	public async verifyConfiguredPassword(input: string): Promise<boolean> {
+		await this.ensureConfigured();
 		if (!this.configuredPasswordHash) {
 			return false;
 		}
@@ -113,10 +126,12 @@ export class AuthService {
 		return firstProto === 'https';
 	}
 
-	private ensureConfigured(): void {
-		if (!this.configured) {
-			this.configure(this.config.getAuth());
+	private async ensureConfigured(): Promise<void> {
+		if (this.configured) return;
+		if (!this.configuringPromise) {
+			this.configuringPromise = this.configure(this.config.getAuth());
 		}
+		await this.configuringPromise;
 	}
 }
 

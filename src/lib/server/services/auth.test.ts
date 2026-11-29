@@ -39,7 +39,7 @@ describe('AuthService.isSecureRequest', () => {
 });
 
 describe('AuthService.isEnabled', () => {
-	it('reflects ServerAuthConfig loaded via configure() or injected ConfigService', () => {
+	it('reflects ServerAuthConfig loaded via configure() or injected ConfigService', async () => {
 		const enabledService = new AuthService({
 			getAuth: () => ({ enabled: true, password: 'master-password' })
 		});
@@ -50,30 +50,30 @@ describe('AuthService.isEnabled', () => {
 		});
 		assert.equal(disabledService.isEnabled(), false);
 
-		disabledService.configure({ enabled: true, password: 'updated-password' });
+		await disabledService.configure({ enabled: true, password: 'updated-password' });
 		assert.equal(disabledService.isEnabled(), true);
 	});
 });
 
-describe('AuthService password hashing and verification', () => {
-	it('hashes and verifies matching passwords while rejecting wrong or malformed hashes', () => {
+describe('AuthService async password hashing and verification', () => {
+	it('hashes and verifies matching passwords while rejecting wrong or malformed hashes', async () => {
 		const service = new AuthService({
 			getAuth: () => ({ enabled: false, password: null })
 		});
-		const hash = service.hashPassword('s3cr3t-wallboard');
+		const hash = await service.hashPassword('s3cr3t-wallboard');
 
 		assert.ok(hash.includes(':'));
-		assert.equal(service.verifyPassword('s3cr3t-wallboard', hash), true);
-		assert.equal(service.verifyPassword('wrong-password', hash), false);
-		assert.equal(service.verifyPassword('s3cr3t-wallboard', 'malformed'), false);
+		assert.equal(await service.verifyPassword('s3cr3t-wallboard', hash), true);
+		assert.equal(await service.verifyPassword('wrong-password', hash), false);
+		assert.equal(await service.verifyPassword('s3cr3t-wallboard', 'malformed'), false);
 	});
 
-	it('verifies configured password from ServerAuthConfig', () => {
+	it('verifies configured password from ServerAuthConfig', async () => {
 		const service = new AuthService({
 			getAuth: () => ({ enabled: true, password: 'master-password' })
 		});
 
-		assert.equal(service.verifyConfiguredPassword('master-password'), true);
-		assert.equal(service.verifyConfiguredPassword('nope'), false);
+		assert.equal(await service.verifyConfiguredPassword('master-password'), true);
+		assert.equal(await service.verifyConfiguredPassword('nope'), false);
 	});
 });

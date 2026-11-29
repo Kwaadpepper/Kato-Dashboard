@@ -34,7 +34,7 @@ async function bootstrap(): Promise<void> {
 
 	// Hard fail-fast: validate and freeze complete server configuration at startup
 	const config = configService.load(process.env);
-	authService.configure(config.auth);
+	await authService.configure(config.auth);
 
 	const adapterConfigs = config.adapters;
 	katoLog.info(`Loading ${adapterConfigs.length} configured adapter instance(s)...`);

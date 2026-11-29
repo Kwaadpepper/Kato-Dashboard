@@ -1,3 +1,4 @@
+import * as z from 'zod';
 import { toIncidentId, type StoredIncident } from '../../../types/incident.type.ts';
 import {
 	toProbeId,
@@ -8,7 +9,7 @@ import {
 } from '../../../types/probe.type.ts';
 import type { Logger } from '../../services/logger.ts';
 import { Temporal, parseInstant } from '../../utils/temporal.ts';
-import { BaseMonitoringAdapter, type RequestError } from '../base.adapter.ts';
+import { AdapterRequestError, BaseMonitoringAdapter } from '../base.adapter.ts';
 import {
 	UPTIME_ROBOT_DEFAULT_PREFIX,
 	UPTIME_ROBOT_INITIALS,
@@ -16,33 +17,52 @@ import {
 	type UptimeRobotConfig
 } from './config.ts';
 
-/** Monitor structure returned by Uptime Robot REST API v3 (GET /monitors). */
-interface URMonitor {
-	id: number | string;
-	friendly_name?: string;
-	friendlyName?: string;
-	name?: string;
-	url?: string;
-	type?: number | string;
-	status: number | string;
-	interval?: number;
-	create_datetime?: string;
-	createDateTime?: string;
+/** Zod schema for a monitor returned by Uptime Robot REST API v3 (GET /monitors). */
+const urMonitorSchema = z.object({
+	id: z.union([z.number(), z.string()]),
+	friendly_name: z.string().optional(),
+	friendlyName: z.string().optional(),
+	name: z.string().optional(),
+	url: z.string().optional(),
+	type: z.union([z.number(), z.string()]).optional(),
+	status: z.union([z.number(), z.string()]),
+	interval: z.number().optional(),
+	create_datetime: z.string().optional(),
+	createDateTime: z.string().optional()
+});
+
+type URMonitor = z.infer<typeof urMonitorSchema>;
+
+/** Zod schema for a monitor log entry returned by Uptime Robot REST API v3. */
+const urMonitorLogSchema = z.object({
+	type: z.number(),
+	datetime: z.string(),
+	duration: z.number().optional(),
+	reason: z
+		.object({
+			code: z.union([z.string(), z.number()]).optional(),
+			detail: z.string().optional()
+		})
+		.optional()
+});
+
+const urPaginationSchema = z.object({
+	next_cursor: z.string().optional(),
+	has_more: z.boolean().optional(),
+	total: z.number().optional(),
+	total_monitors: z.number().optional()
+});
+
+function urResponseSchema<T extends z.ZodTypeAny>(dataSchema: T) {
+	return z.object({
+		data: dataSchema.optional(),
+		pagination: urPaginationSchema.optional(),
+		error: z.object({ message: z.string() }).optional()
+	});
 }
 
-/** Pagination structure and response envelope for Uptime Robot v3. */
-interface URResponse<T> {
-	data: T;
-	pagination?: {
-		next_cursor?: string;
-		has_more: boolean;
-		total?: number;
-		total_monitors?: number;
-	};
-	error?: {
-		message: string;
-	};
-}
+const urMonitorsResponseSchema = urResponseSchema(z.array(urMonitorSchema));
+const urMonitorLogsResponseSchema = urResponseSchema(z.array(urMonitorLogSchema));
 
 /**
  * Uptime Robot v3 adapter for Kato Dashboard.
@@ -71,20 +91,19 @@ export class UptimeRobotAdapter extends BaseMonitoringAdapter {
 
 	async initialize(): Promise<void> {
 		try {
-			const res = await this.request<URMonitor[]>('/monitors?per_page=1');
+			const res = await this.request('/monitors?per_page=1', urMonitorsResponseSchema);
 			const total =
 				res.pagination?.total ??
 				res.pagination?.total_monitors ??
 				(res.pagination?.has_more ? '>= 1' : res.data?.length ?? 0);
 			this.logger.info(`API key validated. Total monitors found: ${total}`);
 		} catch (err: unknown) {
-			const reqErr = err as RequestError;
-			if (reqErr?.isAuthError || reqErr?.status === 401) {
+			if (err instanceof AdapterRequestError && (err.isAuthError || err.status === 401)) {
 				return;
 			}
 			this.logger.warn(
 				'Warning during initial validation:',
-				reqErr?.message || String(err)
+				err instanceof Error ? err.message : String(err)
 			);
 		}
 	}
@@ -100,7 +119,7 @@ export class UptimeRobotAdapter extends BaseMonitoringAdapter {
 					? `/monitors?per_page=100&cursor=${encodeURIComponent(cursor)}`
 					: '/monitors?per_page=100';
 
-				const response = await this.request<URMonitor[]>(endpoint);
+				const response = await this.request(endpoint, urMonitorsResponseSchema);
 				if (Array.isArray(response.data)) {
 					monitors.push(...response.data);
 				}
@@ -150,17 +169,16 @@ export class UptimeRobotAdapter extends BaseMonitoringAdapter {
 
 			return Array.from(this.cachedProbes.values());
 		} catch (err: unknown) {
-			const reqErr = err as RequestError;
-			if (reqErr?.isAuthError || reqErr?.status === 401) {
+			if (err instanceof AdapterRequestError && (err.isAuthError || err.status === 401)) {
 				// Already logged by fetchWithTimeout
-			} else if (reqErr?.isTimeout) {
+			} else if (err instanceof AdapterRequestError && err.isTimeout) {
 				this.logger.warn(
 					'Timeout (>10s) reached during polling, preserving last known state.'
 				);
 			} else {
 				this.logger.warn(
 					'Network down or API error, preserving last known state:',
-					reqErr?.message || String(err)
+					err instanceof Error ? err.message : String(err)
 				);
 			}
 			return Array.from(this.cachedProbes.values());
@@ -179,14 +197,10 @@ export class UptimeRobotAdapter extends BaseMonitoringAdapter {
 		const incidents: StoredIncident[] = [];
 
 		try {
-			const response = await this.request<
-				Array<{
-					type: number;
-					datetime: string;
-					duration?: number;
-					reason?: { code?: string | number; detail?: string };
-				}>
-			>(`/monitors/${numericId}/logs`);
+			const response = await this.request(
+				`/monitors/${numericId}/logs`,
+				urMonitorLogsResponseSchema
+			);
 
 			if (Array.isArray(response.data)) {
 				for (const log of response.data) {
@@ -273,25 +287,25 @@ export class UptimeRobotAdapter extends BaseMonitoringAdapter {
 		switch (normalized) {
 			case '0':
 			case 'PAUSED':
-				return 'paused' as ProbeStatus;
+				return 'paused';
 			case '1':
 			case 'PENDING':
-				return 'pending' as ProbeStatus;
+				return 'pending';
 			case '2':
 			case 'UP':
-				return 'up' as ProbeStatus;
+				return 'up';
 			case '8':
 			case 'DEGRADED':
-				return 'degraded' as ProbeStatus;
+				return 'degraded';
 			case '9':
 			case 'DOWN':
-				return 'down' as ProbeStatus;
+				return 'down';
 			default:
-				return 'up' as ProbeStatus;
+				return 'up';
 		}
 	}
 
-	private async request<T>(path: string): Promise<URResponse<T>> {
+	private async request<T>(path: string, schema: z.ZodType<T>): Promise<T> {
 		const response = await this.fetchWithTimeout(`${this.baseUrl}${path}`, {
 			headers: {
 				Authorization: `Bearer ${this.apiKey}`,
@@ -301,6 +315,7 @@ export class UptimeRobotAdapter extends BaseMonitoringAdapter {
 			authErrorMessage: 'Invalid API key',
 			backoff429DelaysMs: [60_000, 120_000, 240_000]
 		});
-		return (await response.json()) as URResponse<T>;
+		const raw: unknown = await response.json();
+		return schema.parse(raw);
 	}
 }

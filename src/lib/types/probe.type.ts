@@ -115,14 +115,12 @@ export function toUptimePercentage(value: number): UptimePercentage {
 	return uptimePercentageSchema.parse(value);
 }
 
-/** Generates a namespaced ProbeId from a source prefix and provider monitor ID. */
+/** Generates and validates a namespaced ProbeId from a source prefix and provider monitor ID. */
 export function toProbeId(prefix: string, rawId: string | number): ProbeId {
-	const id = `${prefix}:${rawId}`;
-	return id as ProbeId;
+	return probeIdSchema.parse(`${prefix}:${rawId}`);
 }
 
-/** Generates a canonical ProbeEventId for a probe at a given Temporal.Instant. */
+/** Generates and validates a canonical ProbeEventId for a probe at a given Temporal.Instant. */
 export function toProbeEventId(probeId: ProbeId, timestamp: Temporal.Instant): ProbeEventId {
-	const id = `evt:${probeId}:${timestamp.epochMilliseconds}`;
-	return id as ProbeEventId;
+	return probeEventIdSchema.parse(`evt:${probeId}:${timestamp.epochMilliseconds}`);
 }

@@ -36,8 +36,7 @@ export interface ProbeHistory {
 	incidents: StoredIncident[];
 }
 
-/** Generates a canonical IncidentId for a probe at a given Temporal.Instant. */
+/** Generates and validates a canonical IncidentId for a probe at a given Temporal.Instant. */
 export function toIncidentId(probeId: ProbeId, timestamp: Temporal.Instant): IncidentId {
-	const id = `inc:${probeId}:${timestamp.epochMilliseconds}`;
-	return id as IncidentId;
+	return incidentIdSchema.parse(`inc:${probeId}:${timestamp.epochMilliseconds}`);
 }

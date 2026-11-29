@@ -12,5 +12,5 @@ export interface Session {
 
 /** Generates a new cryptographically random SessionToken (UUID v4). */
 export function generateSessionToken(): SessionToken {
-	return crypto.randomUUID() as SessionToken;
+	return sessionTokenSchema.parse(crypto.randomUUID());
 }

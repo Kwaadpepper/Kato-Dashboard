@@ -1,19 +1,13 @@
-import { toApiErrorDTO, toSSEEventDTO } from '#lib/server/mappers';
+import { toSSEEventDTO } from '#lib/server/mappers';
 import { createSSEResponse } from '#lib/server/responses/sse';
-import { authService } from '#lib/server/services/auth';
 import { eventStreamService } from '#lib/server/services/event-stream';
-import { sessionService } from '#lib/server/services/session';
 import type { RequestHandler } from './$types';
 
 /**
- * Handles GET requests for the events API endpoint.
- * Subscribes to the event stream and returns Server-Sent Events (SSE) response.
+ * Handles GET requests for the events API endpoint (auth enforced centrally by hooks.server.ts).
+ * Subscribes to the domain event stream and returns a Server-Sent Events (SSE) response.
  */
-export const GET: RequestHandler = ({ cookies, request }) => {
-	if (authService.isEnabled() && !sessionService.hasActiveSession(cookies)) {
-		return Response.json(toApiErrorDTO('Unauthorized'), { status: 401 });
-	}
-
+export const GET: RequestHandler = ({ request }) => {
 	return createSSEResponse(
 		(send) => eventStreamService.subscribe((event) => send(toSSEEventDTO(event))),
 		{ signal: request.signal }

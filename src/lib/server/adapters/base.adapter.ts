@@ -14,10 +14,21 @@ export interface ActiveIncidentInfo {
 	probeName: string;
 }
 
-export interface RequestError extends Error {
-	status?: number;
-	isAuthError?: boolean;
-	isTimeout?: boolean;
+export class AdapterRequestError extends Error {
+	readonly status?: number;
+	readonly isAuthError: boolean;
+	readonly isTimeout: boolean;
+
+	constructor(
+		message: string,
+		options?: { status?: number; isAuthError?: boolean; isTimeout?: boolean }
+	) {
+		super(message);
+		this.name = 'AdapterRequestError';
+		this.status = options?.status;
+		this.isAuthError = options?.isAuthError ?? false;
+		this.isTimeout = options?.isTimeout ?? false;
+	}
 }
 
 export interface HttpFetchOptions {
@@ -237,10 +248,7 @@ export abstract class BaseMonitoringAdapter implements MonitoringAdapter {
 			if (authStatuses.includes(response.status)) {
 				const msg = options.authErrorMessage ?? `Unauthorized (${response.status})`;
 				this.logger.error(msg);
-				const err = new Error(msg) as RequestError;
-				err.status = response.status;
-				err.isAuthError = true;
-				throw err;
+				throw new AdapterRequestError(msg, { status: response.status, isAuthError: true });
 			}
 
 			if (response.status === 429 && options.backoff429DelaysMs) {
@@ -258,29 +266,27 @@ export abstract class BaseMonitoringAdapter implements MonitoringAdapter {
 					await new Promise((resolve) => setTimeout(resolve, delay));
 					return this.fetchWithTimeout(url, options, attempt + 1);
 				}
-				const err = new Error(
-					`429 Too Many Requests: Rate limit exceeded after ${maxAttempts} retries`
-				) as RequestError;
-				err.status = 429;
-				throw err;
+				throw new AdapterRequestError(
+					`429 Too Many Requests: Rate limit exceeded after ${maxAttempts} retries`,
+					{ status: 429 }
+				);
 			}
 
 			if (!response.ok) {
-				const err = new Error(`HTTP error ${response.status}: ${response.statusText}`) as RequestError;
-				err.status = response.status;
-				throw err;
+				throw new AdapterRequestError(`HTTP error ${response.status}: ${response.statusText}`, {
+					status: response.status
+				});
 			}
 
 			return response;
 		} catch (err: unknown) {
 			clearTimeout(timeoutId);
 
-			const reqErr = err as RequestError;
-			if (reqErr?.isAuthError) {
+			if (err instanceof AdapterRequestError && err.isAuthError) {
 				throw err;
 			}
 
-			if (reqErr?.name === 'AbortError' || controller.signal.aborted) {
+			if ((err instanceof Error && err.name === 'AbortError') || controller.signal.aborted) {
 				if (attempt <= maxRetries) {
 					this.logger.warn(
 						`Timeout (>${timeoutMs / 1000}s) reached on ${url}. Retrying (${attempt}/${maxRetries})...`
@@ -290,9 +296,7 @@ export abstract class BaseMonitoringAdapter implements MonitoringAdapter {
 				this.logger.warn(
 					`Consecutive timeout (>${timeoutMs / 1000}s) on ${url}. Request skipped.`
 				);
-				const timeoutErr = new Error(`Timeout >${timeoutMs / 1000}s`) as RequestError;
-				timeoutErr.isTimeout = true;
-				throw timeoutErr;
+				throw new AdapterRequestError(`Timeout >${timeoutMs / 1000}s`, { isTimeout: true });
 			}
 
 			throw err;
