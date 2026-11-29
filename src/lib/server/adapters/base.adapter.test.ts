@@ -41,7 +41,7 @@ class TestAdapter extends BaseMonitoringAdapter {
 	}
 
 	getPollingInterval(): number {
-		return this.resolvePollingInterval(45_000, 'TEST_ADAPTER_POLL_INTERVAL');
+		return this.resolvePollingInterval(45_000);
 	}
 
 	public simulateTransition(
@@ -100,26 +100,13 @@ describe('BaseMonitoringAdapter', () => {
 		assert.equal((await adapter.fetchProbeHistory(removedProbeId)).length, 0);
 	});
 
-	it('prioritizes per-instance config.pollInterval over global env var and default', async () => {
-		const prev = process.env.TEST_ADAPTER_POLL_INTERVAL;
-		try {
-			process.env.TEST_ADAPTER_POLL_INTERVAL = '15000';
-			const a = new TestAdapter('custom', noopLogger);
-			await a.initialize({ pollInterval: 7000 });
-			assert.equal(a.getPollingInterval(), 7000);
+	it('uses configured pollInterval and falls back to adapter default', async () => {
+		const a = new TestAdapter('custom', noopLogger);
+		await a.initialize({ pollInterval: 7000 });
+		assert.equal(a.getPollingInterval(), 7000);
 
-			const b = new TestAdapter('custom', noopLogger);
-			await b.initialize({});
-			assert.equal(b.getPollingInterval(), 15000);
-
-			delete process.env.TEST_ADAPTER_POLL_INTERVAL;
-			assert.equal(b.getPollingInterval(), 45000);
-		} finally {
-			if (prev === undefined) {
-				delete process.env.TEST_ADAPTER_POLL_INTERVAL;
-			} else {
-				process.env.TEST_ADAPTER_POLL_INTERVAL = prev;
-			}
-		}
+		const b = new TestAdapter('custom', noopLogger);
+		await b.initialize({});
+		assert.equal(b.getPollingInterval(), 45000);
 	});
 });

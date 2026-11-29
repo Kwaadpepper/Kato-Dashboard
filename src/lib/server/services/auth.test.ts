@@ -39,20 +39,27 @@ describe('AuthService.isSecureRequest', () => {
 });
 
 describe('AuthService.isEnabled', () => {
-	it('accepts true, 1, yes case-insensitively and rejects other values', () => {
-		assert.equal(authService.isEnabled({ KATO_AUTH_ENABLED: 'true' }), true);
-		assert.equal(authService.isEnabled({ KATO_AUTH_ENABLED: ' TRUE ' }), true);
-		assert.equal(authService.isEnabled({ KATO_AUTH_ENABLED: '1' }), true);
-		assert.equal(authService.isEnabled({ KATO_AUTH_ENABLED: 'yes' }), true);
-		assert.equal(authService.isEnabled({ KATO_AUTH_ENABLED: 'false' }), false);
-		assert.equal(authService.isEnabled({ KATO_AUTH_ENABLED: '0' }), false);
-		assert.equal(authService.isEnabled({}), false);
+	it('reflects ServerAuthConfig loaded via configure() or injected ConfigService', () => {
+		const enabledService = new AuthService({
+			getAuth: () => ({ enabled: true, password: 'master-password' })
+		});
+		assert.equal(enabledService.isEnabled(), true);
+
+		const disabledService = new AuthService({
+			getAuth: () => ({ enabled: false, password: null })
+		});
+		assert.equal(disabledService.isEnabled(), false);
+
+		disabledService.configure({ enabled: true, password: 'updated-password' });
+		assert.equal(disabledService.isEnabled(), true);
 	});
 });
 
 describe('AuthService password hashing and verification', () => {
 	it('hashes and verifies matching passwords while rejecting wrong or malformed hashes', () => {
-		const service = new AuthService();
+		const service = new AuthService({
+			getAuth: () => ({ enabled: false, password: null })
+		});
 		const hash = service.hashPassword('s3cr3t-wallboard');
 
 		assert.ok(hash.includes(':'));
@@ -61,9 +68,10 @@ describe('AuthService password hashing and verification', () => {
 		assert.equal(service.verifyPassword('s3cr3t-wallboard', 'malformed'), false);
 	});
 
-	it('verifies configured password from injected env', () => {
-		const service = new AuthService();
-		service.init({ KATO_AUTH_PASSWORD: 'master-password' });
+	it('verifies configured password from ServerAuthConfig', () => {
+		const service = new AuthService({
+			getAuth: () => ({ enabled: true, password: 'master-password' })
+		});
 
 		assert.equal(service.verifyConfiguredPassword('master-password'), true);
 		assert.equal(service.verifyConfiguredPassword('nope'), false);

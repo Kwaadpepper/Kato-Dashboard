@@ -10,6 +10,7 @@ import type {
 	DashboardStreamEvent
 } from '../../types/dashboard.type.ts';
 import { Temporal } from '../utils/temporal.ts';
+import { toClientSettingsDTO } from './config.mapper.ts';
 import { toIncidentDTO } from './incident.mapper.ts';
 import { toProbeDTO } from './probe.mapper.ts';
 
@@ -21,7 +22,7 @@ export function toDashboardStateDTO(snapshot: DashboardSnapshot): DashboardState
 		incidents: snapshot.incidents.map(toIncidentDTO),
 		lastUpdate: snapshot.lastUpdate.toString(),
 		source: sourceNames.join(', ') || 'unknown',
-		defaultSettings: snapshot.defaultSettings
+		defaultSettings: toClientSettingsDTO(snapshot.defaultSettings)
 	};
 }
 

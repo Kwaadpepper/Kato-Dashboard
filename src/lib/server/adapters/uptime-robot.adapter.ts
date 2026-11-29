@@ -64,16 +64,14 @@ export class UptimeRobotAdapter extends BaseMonitoringAdapter {
 	async initialize(config: AdapterConfig): Promise<void> {
 		this.config = config;
 
-		const apiKey = String(config.apiKey || process.env.UPTIMEROBOT_API_KEY || '').trim();
+		const apiKey = String(config.apiKey || '').trim();
 		if (!apiKey) {
-			throw new Error('Missing configuration: UPTIMEROBOT_API_KEY is required.');
+			throw new Error('Missing configuration: apiKey is required.');
 		}
 		this.apiKey = apiKey;
 
 		if (config.baseUrl && typeof config.baseUrl === 'string') {
-			this.baseUrl = config.baseUrl;
-		} else if (process.env.UPTIMEROBOT_BASE_URL) {
-			this.baseUrl = process.env.UPTIMEROBOT_BASE_URL;
+			this.baseUrl = config.baseUrl.replace(/\/$/, '');
 		}
 
 		try {
@@ -258,7 +256,7 @@ export class UptimeRobotAdapter extends BaseMonitoringAdapter {
 	}
 
 	getPollingInterval(): number {
-		return this.resolvePollingInterval(30_000, 'UPTIMEROBOT_POLL_INTERVAL');
+		return this.resolvePollingInterval(30_000);
 	}
 
 	// ============================================================================

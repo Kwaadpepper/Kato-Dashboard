@@ -14,6 +14,12 @@ import type { StoredIncident } from './incident.type.ts';
 import type { ProbeId, ProbeType, StoredProbe } from './probe.type.ts';
 
 export type {
+	ClientDefaultsConfig,
+	ServerAuthConfig,
+	ServerConfig,
+	ServerNetworkConfig
+} from './config.type.ts';
+export type {
 	DashboardDomainDelta,
 	DashboardSnapshot,
 	DashboardStreamEvent
@@ -117,6 +123,8 @@ export interface UptimeRobotAdapterInstanceConfig extends BaseAdapterInstanceCon
   type: 'uptimerobot';
   /** Uptime Robot API Key (read-only or full-access) */
   apiKey: string;
+  /** Optional custom API base URL override */
+  baseUrl?: string;
 }
 
 /**

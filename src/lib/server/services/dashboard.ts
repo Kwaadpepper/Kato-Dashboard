@@ -6,11 +6,11 @@ import {
 } from '../../types/incident.type.ts';
 import type { ProbeId, StoredProbe } from '../../types/probe.type.ts';
 import { toSourceId } from '../../types/source.type.ts';
-import { getDefaultClientSettings } from '../config.ts';
 import { IncidentStore, incidentStore } from '../stores/incident.ts';
 import { ProbeStore, probeStore } from '../stores/probe.ts';
 import { SourceStore, sourceStore } from '../stores/source.ts';
 import { Temporal } from '../utils/temporal.ts';
+import { configService, type ConfigService } from './config.ts';
 import { logger, type Logger } from './logger.ts';
 
 /** Rolling window duration for keeping resolved incidents in RAM (24h in ms) */
@@ -32,6 +32,7 @@ export class DashboardService {
 	private readonly probes: ProbeStore;
 	private readonly incidents: IncidentStore;
 	private readonly sources: SourceStore;
+	private readonly config: Pick<ConfigService, 'getClientDefaults'>;
 	private readonly logger: Logger;
 
 	/** Timestamp of last update */
@@ -44,12 +45,14 @@ export class DashboardService {
 		probes: ProbeStore = probeStore,
 		incidents: IncidentStore = incidentStore,
 		sources: SourceStore = sourceStore,
-		log: Logger = logger
+		log: Logger = logger,
+		config: Pick<ConfigService, 'getClientDefaults'> = configService
 	) {
 		this.probes = probes;
 		this.incidents = incidents;
 		this.sources = sources;
 		this.logger = log.withContext('DashboardService');
+		this.config = config;
 	}
 
 	// ============================================================================
@@ -68,7 +71,7 @@ export class DashboardService {
 			incidents: this.getIncidents(),
 			sources: Array.from(this.sources.values()),
 			lastUpdate: this.lastUpdate,
-			defaultSettings: getDefaultClientSettings()
+			defaultSettings: this.config.getClientDefaults()
 		};
 	}
 

@@ -112,21 +112,11 @@ export abstract class BaseMonitoringAdapter implements MonitoringAdapter {
 	// ============================================================================
 
 	/**
-	 * Resolves polling interval with strict precedence:
-	 * per-instance `config.pollInterval` > global `envVarName` > `defaultMs`.
+	 * Resolves polling interval from the validated adapter config, falling back to `defaultMs`.
 	 */
-	protected resolvePollingInterval(defaultMs: number, envVarName?: string): number {
+	protected resolvePollingInterval(defaultMs: number): number {
 		if (typeof this.config.pollInterval === 'number' && this.config.pollInterval > 0) {
 			return this.config.pollInterval;
-		}
-		if (envVarName) {
-			const envVal = process.env[envVarName];
-			if (envVal) {
-				const parsed = Number.parseInt(envVal, 10);
-				if (!Number.isNaN(parsed) && parsed > 0) {
-					return parsed;
-				}
-			}
 		}
 		return defaultMs;
 	}

@@ -1,3 +1,4 @@
+export { toClientSettingsDTO } from './config.mapper.ts';
 export {
 	toDashboardDeltaDTO,
 	toDashboardStateDTO,

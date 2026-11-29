@@ -27,6 +27,7 @@ export async function createAndInitAdapter(
 			const adapter = new UptimeRobotAdapter(logger, config.id);
 			await adapter.initialize({
 				apiKey: config.apiKey,
+				...(config.baseUrl ? { baseUrl: config.baseUrl } : {}),
 				pollInterval: config.pollInterval ?? 30000
 			});
 			return adapter;

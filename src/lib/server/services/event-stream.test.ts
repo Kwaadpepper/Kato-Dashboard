@@ -7,7 +7,7 @@ import type {
 } from '../../types/dashboard.type.ts';
 import { toProbeId } from '../../types/probe.type.ts';
 import { toSourceId } from '../../types/source.type.ts';
-import { FALLBACK_SETTINGS } from '../config.ts';
+import { DEFAULT_CLIENT_SETTINGS } from '../config/index.ts';
 import { StreamSubscriberStore } from '../stores/stream-subscriber.ts';
 import { Temporal } from '../utils/temporal.ts';
 import type { DeltaCallback } from './dashboard.ts';
@@ -20,7 +20,7 @@ function createStubDashboard() {
 		incidents: [],
 		sources: [{ id: toSourceId('mock'), name: 'mock' }],
 		lastUpdate: now,
-		defaultSettings: FALLBACK_SETTINGS
+		defaultSettings: DEFAULT_CLIENT_SETTINGS
 	};
 
 	const listeners = new Set<DeltaCallback>();

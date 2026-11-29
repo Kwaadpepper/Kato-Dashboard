@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import type { ServerAuthConfig } from '../../types/config.type.ts';
+import { configService, type ConfigService } from './config.ts';
 import { logger, type Logger } from './logger.ts';
 
 /** Cryptographic salt length (16 bytes) */
@@ -9,38 +11,45 @@ const KEY_LEN = 64;
 /**
  * Handles password hashing/verification, authentication configuration,
  * and HTTPS request detection.
+ * Reads validated ServerAuthConfig from ConfigService (never touches process.env directly).
  */
 export class AuthService {
-	/** In-memory cached hash of KATO_AUTH_PASSWORD */
+	/** Whether authentication is active */
+	private enabled = false;
+	/** In-memory cached hash of the configured password */
 	private configuredPasswordHash: string | null = null;
+	private configured = false;
+	private readonly config: Pick<ConfigService, 'getAuth'>;
 	private readonly logger: Logger;
 
-	constructor(log: Logger = logger) {
+	constructor(
+		config: Pick<ConfigService, 'getAuth'> = configService,
+		log: Logger = logger
+	) {
+		this.config = config;
 		this.logger = log.withContext('Auth');
-		this.init();
 	}
 
 	/**
-	 * Initializes password hashing configured in environment.
-	 * Executed once during server initialization.
+	 * Applies validated ServerAuthConfig (called once at server startup in hooks.server.ts).
 	 */
-	public init(env: Record<string, string | undefined> = process.env): void {
-		const rawPassword = env.KATO_AUTH_PASSWORD;
-		if (rawPassword) {
-			this.configuredPasswordHash = this.hashPassword(rawPassword);
+	public configure(authConfig: ServerAuthConfig): void {
+		this.enabled = authConfig.enabled;
+		if (authConfig.password) {
+			this.configuredPasswordHash = this.hashPassword(authConfig.password);
 			this.logger.info('Configured password hashed successfully on startup.');
 		} else {
 			this.configuredPasswordHash = null;
 		}
+		this.configured = true;
 	}
 
 	/**
 	 * Indicates whether password authentication is enabled on the server.
-	 * Accepts 'true', '1', or 'yes' (case-insensitive, trimmed), matching config.ts.
 	 */
-	public isEnabled(env: Record<string, string | undefined> = process.env): boolean {
-		const raw = env.KATO_AUTH_ENABLED?.trim().toLowerCase();
-		return raw === 'true' || raw === '1' || raw === 'yes';
+	public isEnabled(): boolean {
+		this.ensureConfigured();
+		return this.enabled;
 	}
 
 	/**
@@ -78,14 +87,10 @@ export class AuthService {
 	/**
 	 * Verifies submitted password against the configured master password hash.
 	 */
-	public verifyConfiguredPassword(
-		input: string,
-		env: Record<string, string | undefined> = process.env
-	): boolean {
+	public verifyConfiguredPassword(input: string): boolean {
+		this.ensureConfigured();
 		if (!this.configuredPasswordHash) {
-			const envPass = env.KATO_AUTH_PASSWORD;
-			if (!envPass) return false;
-			this.configuredPasswordHash = this.hashPassword(envPass);
+			return false;
 		}
 		return this.verifyPassword(input, this.configuredPasswordHash);
 	}
@@ -106,6 +111,12 @@ export class AuthService {
 
 		const firstProto = forwardedProto.split(',')[0]?.trim().toLowerCase();
 		return firstProto === 'https';
+	}
+
+	private ensureConfigured(): void {
+		if (!this.configured) {
+			this.configure(this.config.getAuth());
+		}
 	}
 }
 

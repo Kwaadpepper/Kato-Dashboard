@@ -1,9 +1,9 @@
 import { createAndInitAdapter } from '#lib/server/adapters/factory';
-import { loadAdaptersConfig } from '#lib/server/config';
 import { toApiErrorDTO } from '#lib/server/mappers';
 import { startMultiPolling, type StopPolling } from '#lib/server/poller';
 import { adapterService } from '#lib/server/services/adapter';
 import { authService } from '#lib/server/services/auth';
+import { configService } from '#lib/server/services/config';
 import { dashboardService } from '#lib/server/services/dashboard';
 import { logger } from '#lib/server/services/logger';
 import { sessionService } from '#lib/server/services/session';
@@ -31,7 +31,12 @@ async function bootstrap(): Promise<void> {
 	adapterService.clear();
 
 	const katoLog = logger.withContext('Kato');
-	const adapterConfigs = loadAdaptersConfig(process.env);
+
+	// Hard fail-fast: validate and freeze complete server configuration at startup
+	const config = configService.load(process.env);
+	authService.configure(config.auth);
+
+	const adapterConfigs = config.adapters;
 	katoLog.info(`Loading ${adapterConfigs.length} configured adapter instance(s)...`);
 
 	const initializedAdapters: MonitoringAdapter[] = [];

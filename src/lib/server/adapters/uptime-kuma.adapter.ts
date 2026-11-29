@@ -42,12 +42,12 @@ export class UptimeKumaAdapter extends BaseMonitoringAdapter {
 	async initialize(config: AdapterConfig): Promise<void> {
 		this.config = config;
 
-		const baseUrl = String(config.baseUrl || process.env.UPTIME_KUMA_URL || '').replace(/\/$/, '');
+		const baseUrl = String(config.baseUrl || '').replace(/\/$/, '');
 		if (!baseUrl) {
-			throw new Error('Missing configuration: UPTIME_KUMA_URL is required.');
+			throw new Error('Missing configuration: baseUrl is required.');
 		}
 		this.baseUrl = baseUrl;
-		this.apiKey = String(config.apiKey || process.env.UPTIME_KUMA_API_KEY || '').trim();
+		this.apiKey = String(config.apiKey || '').trim();
 
 		try {
 			const text = await this.fetchMetricsText();
@@ -123,7 +123,7 @@ export class UptimeKumaAdapter extends BaseMonitoringAdapter {
 	}
 
 	getPollingInterval(): number {
-		return this.resolvePollingInterval(60_000, 'UPTIME_KUMA_POLL_INTERVAL');
+		return this.resolvePollingInterval(60_000);
 	}
 
 	// ============================================================================

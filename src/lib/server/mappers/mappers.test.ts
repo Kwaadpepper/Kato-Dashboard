@@ -8,10 +8,11 @@ import type {
 import { toIncidentId, type StoredIncident } from '../../types/incident.type.ts';
 import { toProbeId, type StoredProbe } from '../../types/probe.type.ts';
 import { toSourceId } from '../../types/source.type.ts';
-import { FALLBACK_SETTINGS } from '../config.ts';
+import { DEFAULT_CLIENT_SETTINGS } from '../config/index.ts';
 import { Temporal } from '../utils/temporal.ts';
 import {
 	toApiErrorDTO,
+	toClientSettingsDTO,
 	toDashboardDeltaDTO,
 	toDashboardStateDTO,
 	toHealthCheckResponseDTO,
@@ -119,7 +120,7 @@ describe('Server Domain -> DTO mappers', () => {
 			incidents: [storedInc],
 			sources: [{ id: toSourceId('uptimerobot'), name: 'uptimerobot' }],
 			lastUpdate: now,
-			defaultSettings: FALLBACK_SETTINGS
+			defaultSettings: DEFAULT_CLIENT_SETTINGS
 		};
 
 		const stateDto = toDashboardStateDTO(snapshot);
@@ -172,7 +173,7 @@ describe('Server Domain -> DTO mappers', () => {
 			incidents: [],
 			sources: [],
 			lastUpdate: now,
-			defaultSettings: FALLBACK_SETTINGS
+			defaultSettings: DEFAULT_CLIENT_SETTINGS
 		};
 		assert.deepEqual(toHealthCheckResponseDTO(emptySnapshot, now), {
 			status: 'ok',
@@ -181,6 +182,8 @@ describe('Server Domain -> DTO mappers', () => {
 			lastUpdate: '2026-11-29T12:00:00Z',
 			timestamp: '2026-11-29T12:00:00Z'
 		});
+
+		assert.deepEqual(toClientSettingsDTO(DEFAULT_CLIENT_SETTINGS), DEFAULT_CLIENT_SETTINGS);
 
 		assert.deepEqual(toApiErrorDTO('Unauthorized'), { error: 'Unauthorized' });
 		assert.deepEqual(toApiErrorDTO('Invalid probe ID', { id: 'Invalid input' }), {
@@ -201,7 +204,7 @@ describe('Server Domain -> DTO mappers', () => {
 			incidents: [],
 			sources: [{ id: toSourceId('mock'), name: 'mock' }],
 			lastUpdate: now,
-			defaultSettings: FALLBACK_SETTINGS
+			defaultSettings: DEFAULT_CLIENT_SETTINGS
 		};
 		const delta: DashboardDomainDelta = {
 			changed: [],
