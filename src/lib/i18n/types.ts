@@ -1,6 +1,4 @@
-import type { SupportedLocale } from '#lib/types';
-
-export type { SupportedLocale };
+export type { SupportedLocale } from '#lib/types';
 
 /**
  * Canonical translation schema for the Kato Dashboard application.
