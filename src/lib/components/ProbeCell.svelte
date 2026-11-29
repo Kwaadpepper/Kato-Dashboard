@@ -73,7 +73,7 @@
     }
   }
 
-  const sourceBadge = $derived(getSourceBadge(probe.source));
+  const sourceBadge = $derived(getSourceBadge(probe.source, probe.sourceInitials));
 
   const responseTimeDisplay = $derived(
     probe.responseTime !== null && probe.responseTime >= 0

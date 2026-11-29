@@ -6,6 +6,7 @@ export function toProbeDTO(probe: StoredProbe): ProbeDTO {
 	return {
 		id: probe.id,
 		source: probe.source,
+		...(probe.sourceInitials !== undefined ? { sourceInitials: probe.sourceInitials } : {}),
 		name: probe.name,
 		url: probe.url,
 		status: probe.status,

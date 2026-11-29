@@ -58,6 +58,13 @@ describe('Server Domain -> DTO mappers', () => {
 			criticality: 'critical',
 			downSince: '2026-11-29T09:58:00Z'
 		});
+
+		const withInitials: StoredProbe = {
+			...stored,
+			sourceInitials: 'UK'
+		};
+		assert.equal(toProbeDTO(withInitials).sourceInitials, 'UK');
+		assert.equal('sourceInitials' in toProbeDTO(stored), false);
 	});
 
 	it('maps StoredIncident into a JSON-safe IncidentDTO', () => {

@@ -1,4 +1,4 @@
-import { createAndInitAdapter } from '#lib/server/adapters/factory';
+import { adapterProviderRegistry } from '#lib/server/adapters';
 import { toApiErrorDTO } from '#lib/server/mappers';
 import { startMultiPolling, type StopPolling } from '#lib/server/poller';
 import { adapterService } from '#lib/server/services/adapter';
@@ -41,20 +41,20 @@ async function bootstrap(): Promise<void> {
 
 	const initializedAdapters: MonitoringAdapter[] = [];
 
-	for (const config of adapterConfigs) {
+	for (const entry of adapterConfigs) {
 		try {
-			const adapter = await createAndInitAdapter(config);
+			const adapter = await adapterProviderRegistry.createAdapter(entry, logger);
 			adapterService.register(adapter);
 			initializedAdapters.push(adapter);
-			katoLog.info(`Adapter initialized: "${adapter.name}" (type: ${config.type})`);
+			katoLog.info(`Adapter initialized: "${adapter.name}" (type: ${entry.type})`);
 		} catch (err) {
-			katoLog.error(`Failed to initialize adapter "${config.id}" (${config.type}):`, err);
+			katoLog.error(`Failed to initialize adapter "${entry.id}" (${entry.type}):`, err);
 		}
 	}
 
 	if (initializedAdapters.length === 0) {
-		katoLog.warn('No adapters could be initialized. Falling back to default mock adapter.');
-		const fallback = await createAndInitAdapter({ id: 'mock', type: 'mock', count: 50 });
+		katoLog.warn('No adapters could be initialized. Falling back to default adapter.');
+		const fallback = await adapterProviderRegistry.createDefaultAdapter(logger);
 		adapterService.register(fallback);
 		initializedAdapters.push(fallback);
 	}

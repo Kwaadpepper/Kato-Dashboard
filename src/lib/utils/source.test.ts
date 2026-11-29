@@ -3,11 +3,9 @@ import assert from 'node:assert/strict';
 import { getSourceBadge, getSourceInitials } from './source.ts';
 
 describe('source utility module', () => {
-	it('should compute appropriate 2-4 letter initials for various provider names', () => {
+	it('should compute appropriate 2-4 letter initials for various source names', () => {
 		assert.equal(getSourceInitials('Uptime Kuma'), 'UK');
-		assert.equal(getSourceInitials('uptimekuma'), 'UK');
 		assert.equal(getSourceInitials('UptimeRobot'), 'UR');
-		assert.equal(getSourceInitials('uptimerobot'), 'UR');
 		assert.equal(getSourceInitials('Uptime-Robot'), 'UR');
 		assert.equal(getSourceInitials('kuma_prod'), 'KP');
 		assert.equal(getSourceInitials('kuma-prod'), 'KP');
@@ -17,6 +15,13 @@ describe('source utility module', () => {
 		assert.equal(getSourceInitials('mock'), 'MOCK');
 		assert.equal(getSourceInitials('prometheus'), 'PRO');
 		assert.equal(getSourceInitials(''), 'SRC');
+	});
+
+	it('should prefer customInitials when provided to getSourceBadge', () => {
+		assert.equal(getSourceBadge('uptimerobot', 'UR').initials, 'UR');
+		assert.equal(getSourceBadge('uptimekuma', 'UK').initials, 'UK');
+		assert.equal(getSourceBadge('custom', '  ab  ').initials, 'AB');
+		assert.equal(getSourceBadge('kuma_prod', '   ').initials, 'KP');
 	});
 
 	it('should return deterministic badge and styling for the same source name', () => {

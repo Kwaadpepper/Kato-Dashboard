@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { AdapterProviderRegistry, type AdapterProvider } from '../adapters/index.ts';
 import {
 	ConfigValidationError,
 	DEFAULT_CLIENT_SETTINGS,
@@ -15,7 +16,11 @@ describe('Server Config Loader (Hoplite-style Fail-Fast)', () => {
 		assert.deepEqual(config.auth, { enabled: false, password: null });
 		assert.deepEqual(config.clientDefaults, DEFAULT_CLIENT_SETTINGS);
 		assert.equal(config.adapters.length, 1);
-		assert.deepEqual(config.adapters[0], { id: 'mock', type: 'mock', count: 50 });
+		assert.deepEqual(config.adapters[0], {
+			id: 'mock',
+			type: 'mock',
+			config: { id: 'mock', count: 50, pollInterval: 5000 }
+		});
 
 		// Runtime immutability guarantees
 		assert.equal(Object.isFrozen(config), true);
@@ -119,22 +124,31 @@ describe('Server Config Loader (Hoplite-style Fail-Fast)', () => {
 		assert.deepEqual(config.adapters[0], {
 			id: 'kuma_prod',
 			type: 'uptimekuma',
-			baseUrl: 'https://kuma-prod.acme.com',
-			apiKey: 'token-prod',
-			pollInterval: 30000
+			config: {
+				id: 'kuma_prod',
+				baseUrl: 'https://kuma-prod.acme.com',
+				apiKey: 'token-prod',
+				pollInterval: 30000
+			}
 		});
 		assert.deepEqual(config.adapters[1], {
 			id: 'kuma_lan',
 			type: 'uptimekuma',
-			baseUrl: 'http://192.168.1.100:3001',
-			apiKey: undefined,
-			pollInterval: 10000
+			config: {
+				id: 'kuma_lan',
+				baseUrl: 'http://192.168.1.100:3001',
+				pollInterval: 10000
+			}
 		});
 		assert.deepEqual(config.adapters[2], {
 			id: 'robot_main',
 			type: 'uptimerobot',
-			apiKey: 'u-robot-key',
-			pollInterval: 45000
+			config: {
+				id: 'robot_main',
+				apiKey: 'u-robot-key',
+				baseUrl: 'https://api.uptimerobot.com/v3',
+				pollInterval: 45000
+			}
 		});
 	});
 
@@ -151,7 +165,7 @@ describe('Server Config Loader (Hoplite-style Fail-Fast)', () => {
 		assert.equal(config.adapters[1].type, 'uptimerobot');
 		assert.equal(config.adapters[2].type, 'mock');
 		if (config.adapters[2].type === 'mock') {
-			assert.equal(config.adapters[2].count, 25);
+			assert.equal((config.adapters[2].config as { count: number }).count, 25);
 		}
 	});
 
@@ -205,5 +219,66 @@ describe('Server Config Loader (Hoplite-style Fail-Fast)', () => {
 		const r5 = parseServerConfig({ KATO_ADAPTER: 'mock', KATO_MOCK_COUNT: '0' });
 		assert.equal(r5.ok, false);
 		assert.equal(r5.error.issues[0].key, 'KATO_MOCK_COUNT');
+	});
+
+	it('parses configuration using a custom third-party AdapterProviderRegistry without modifying Kato core', () => {
+		interface CustomPingConfig {
+			id: string;
+			endpoint: string;
+		}
+
+		const customProvider: AdapterProvider<CustomPingConfig> = {
+			type: 'custom-ping',
+			isDefault: true,
+			matchesAlias: (alias) => alias.startsWith('ping'),
+			parseConfig: ({ id, source }) => {
+				const endpoint = source.get('ENDPOINT');
+				if (!endpoint) {
+					return {
+						ok: false,
+						error: [{ key: source.resolveKey('ENDPOINT'), message: 'ENDPOINT is required' }]
+					};
+				}
+				return { ok: true, value: { id, endpoint } };
+			},
+			createAdapter: async (cfg) => ({
+				name: cfg.id,
+				type: 'custom-ping',
+				idPrefix: 'ping',
+				initials: 'PNG',
+				initialize: async () => {},
+				fetchProbes: async () => [],
+				fetchIncidents: async () => [],
+				getPollingInterval: () => 15_000
+			})
+		};
+
+		const customRegistry = new AdapterProviderRegistry().register(customProvider);
+
+		const okResult = parseServerConfig(
+			{
+				KATO_ADAPTERS: 'ping_edge',
+				ADAPTER_PING_EDGE_ENDPOINT: 'https://ping.internal'
+			},
+			customRegistry
+		);
+		assert.equal(okResult.ok, true);
+		if (okResult.ok) {
+			assert.equal(okResult.value.adapters.length, 1);
+			assert.deepEqual(okResult.value.adapters[0], {
+				id: 'ping_edge',
+				type: 'custom-ping',
+				config: { id: 'ping_edge', endpoint: 'https://ping.internal' }
+			});
+		}
+
+		const errResult = parseServerConfig(
+			{ KATO_ADAPTERS: 'ping_edge' },
+			customRegistry
+		);
+		assert.equal(errResult.ok, false);
+		if (!errResult.ok) {
+			assert.equal(errResult.error.issues[0].key, 'ADAPTER_PING_EDGE_ENDPOINT');
+		}
 	});
 });

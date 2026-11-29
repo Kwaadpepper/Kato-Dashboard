@@ -64,7 +64,7 @@
   const statusLabel = $derived(
     probe ? getStatusLabel(probe.status, activeLocale) : "",
   );
-  const sourceBadge = $derived(probe ? getSourceBadge(probe.source) : null);
+  const sourceBadge = $derived(probe ? getSourceBadge(probe.source, probe.sourceInitials) : null);
 
   onMount(() => {
     const unsubLocale = onLocaleChange((loc) => {

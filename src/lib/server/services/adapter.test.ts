@@ -6,10 +6,11 @@ import { AdapterStore } from '../stores/adapter.ts';
 import { Temporal } from '../utils/temporal.ts';
 import { AdapterService } from './adapter.ts';
 
-function createDummyAdapter(name: string, type?: ProbeType): MonitoringAdapter {
+function createDummyAdapter(name: string, type: ProbeType, idPrefix?: string): MonitoringAdapter {
 	return {
 		name,
 		type,
+		idPrefix,
 		initialize: async () => {},
 		fetchProbes: async () => [],
 		fetchIncidents: async () => [],
@@ -129,9 +130,9 @@ describe('AdapterService & AdapterStore', () => {
 	});
 
 	it('should resolve legacy prefixes (ur, uk, mock)', () => {
-		const kuma = createDummyAdapter('uptimekuma', 'uptimekuma');
-		const robot = createDummyAdapter('uptimerobot', 'uptimerobot');
-		const mock = createDummyAdapter('mock', 'mock');
+		const kuma = createDummyAdapter('uptimekuma', 'uptimekuma', 'uk');
+		const robot = createDummyAdapter('uptimerobot', 'uptimerobot', 'ur');
+		const mock = createDummyAdapter('mock', 'mock', 'mock');
 
 		service.register(kuma);
 		service.register(robot);

@@ -1,23 +1,34 @@
-import type { AdapterConfig, MonitoringAdapter } from '../../types/index.ts';
+import type { MonitoringAdapter } from '../../../types/index.ts';
 import {
 	toIncidentId,
 	type IncidentId,
+	type IncidentType,
 	type StoredIncident
-} from '../../types/incident.type.ts';
+} from '../../../types/incident.type.ts';
 import {
 	toProbeId,
 	type Criticality,
 	type ProbeId,
+	type ProbeResponseTime,
+	type ProbeSource,
 	type ProbeStatus,
 	type ProbeType,
-	type StoredProbe
-} from '../../types/probe.type.ts';
-import { Temporal } from '../utils/temporal.ts';
+	type StoredProbe,
+	type UptimePercentage
+} from '../../../types/probe.type.ts';
+import { Temporal } from '../../utils/temporal.ts';
+import {
+	MOCK_DEFAULT_COUNT,
+	MOCK_DEFAULT_POLL_INTERVAL,
+	MOCK_INITIALS,
+	MOCK_TYPE,
+	type MockConfig
+} from './config.ts';
 
 interface ServiceBlueprint {
 	name: string;
 	group: string;
-	criticality: Criticality;
+	criticality: 'critical' | 'high' | 'medium' | 'low';
 	url: string;
 }
 
@@ -63,7 +74,7 @@ const BLUEPRINTS: ServiceBlueprint[] = [
 ];
 
 const GROUPS = ['Production', 'Staging', 'Infrastructure', 'APIs', 'Websites'];
-const CRITICALITIES: Criticality[] = ['critical', 'high', 'medium', 'low'];
+const CRITICALITIES: Criticality[] = ['critical', 'high', 'medium', 'low'] as Criticality[];
 const DEMO_SOURCES = ['kuma-prod', 'kuma-lan', 'uptimerobot'] as const;
 
 /**
@@ -72,36 +83,39 @@ const DEMO_SOURCES = ['kuma-prod', 'kuma-lan', 'uptimerobot'] as const;
  */
 export class MockAdapter implements MonitoringAdapter {
 	readonly name: string;
-	readonly type: ProbeType = 'mock';
+	readonly type: ProbeType = MOCK_TYPE;
+	readonly idPrefix: string;
+	readonly initials = MOCK_INITIALS;
 
-	private config: AdapterConfig = {};
-	private probeCount = 50;
-	private probes: Map<ProbeId, StoredProbe> = new Map();
-	private incidents: Map<IncidentId, StoredIncident> = new Map();
+	private readonly probeCount: number;
+	private readonly pollIntervalMs: number;
+	private readonly probes: Map<ProbeId, StoredProbe> = new Map();
+	private readonly incidents: Map<IncidentId, StoredIncident> = new Map();
 	private initialized = false;
 
-	constructor(name = 'mock') {
-		this.name = name;
+	constructor(
+		config: MockConfig = {
+			id: 'mock',
+			count: MOCK_DEFAULT_COUNT,
+			pollInterval: MOCK_DEFAULT_POLL_INTERVAL
+		}
+	) {
+		this.name = config.id;
+		this.idPrefix = config.id;
+		this.probeCount = config.count > 0 ? Math.floor(config.count) : MOCK_DEFAULT_COUNT;
+		this.pollIntervalMs =
+			config.pollInterval > 0 ? Math.floor(config.pollInterval) : MOCK_DEFAULT_POLL_INTERVAL;
 	}
 
-	initialize(config: AdapterConfig): Promise<void> {
-		this.config = config;
-
-		if (typeof config.count === 'number' && config.count > 0) {
-			this.probeCount = Math.floor(config.count);
-		} else if (typeof config.count === 'string') {
-			const parsed = parseInt(config.count, 10);
-			if (!isNaN(parsed) && parsed > 0) {
-				this.probeCount = parsed;
-			}
+	async initialize(): Promise<void> {
+		if (this.initialized) {
+			return;
 		}
 
 		this.probes.clear();
 		this.incidents.clear();
 		this.generateInitialData();
 		this.initialized = true;
-
-		return Promise.resolve();
 	}
 
 	async fetchProbes(): Promise<StoredProbe[]> {
@@ -142,10 +156,7 @@ export class MockAdapter implements MonitoringAdapter {
 	}
 
 	getPollingInterval(): number {
-		if (typeof this.config.pollInterval === 'number' && this.config.pollInterval > 0) {
-			return this.config.pollInterval;
-		}
-		return 5000;
+		return this.pollIntervalMs;
 	}
 
 	// ============================================================================
@@ -169,6 +180,7 @@ export class MockAdapter implements MonitoringAdapter {
 				id,
 				type: this.type,
 				source,
+				...(source === 'uptimerobot' ? { sourceInitials: 'UR' } : {}),
 				name: blueprint.name,
 				url: blueprint.url,
 				status,
@@ -177,7 +189,7 @@ export class MockAdapter implements MonitoringAdapter {
 				uptime7d,
 				lastCheck: now,
 				group: blueprint.group,
-				criticality: blueprint.criticality
+				criticality: blueprint.criticality as Criticality
 			};
 
 			this.probes.set(id, probe);
@@ -189,7 +201,7 @@ export class MockAdapter implements MonitoringAdapter {
 					id: incidentId,
 					probeId: id,
 					probeName: probe.name,
-					type: 'down',
+					type: 'down' as IncidentType,
 					startedAt,
 					resolvedAt: null,
 					duration: null
@@ -206,7 +218,7 @@ export class MockAdapter implements MonitoringAdapter {
 				id: pastIncidentId,
 				probeId: probeOne.id,
 				probeName: probeOne.name,
-				type: 'down',
+				type: 'down' as IncidentType,
 				startedAt,
 				resolvedAt,
 				duration: Temporal.Duration.from({ seconds: 320 }),
@@ -223,7 +235,7 @@ export class MockAdapter implements MonitoringAdapter {
 				id: pastIncId3,
 				probeId: probeThree.id,
 				probeName: probeThree.name,
-				type: 'down',
+				type: 'down' as IncidentType,
 				startedAt,
 				resolvedAt,
 				duration: Temporal.Duration.from({ seconds: 720 }),
@@ -240,7 +252,7 @@ export class MockAdapter implements MonitoringAdapter {
 				id: pastIncId7,
 				probeId: probeSeven.id,
 				probeName: probeSeven.name,
-				type: 'degraded',
+				type: 'degraded' as IncidentType,
 				startedAt,
 				resolvedAt,
 				duration: Temporal.Duration.from({ seconds: 1500 }),
@@ -267,37 +279,37 @@ export class MockAdapter implements MonitoringAdapter {
 		};
 	}
 
-	private resolveSource(index: number): string {
+	private resolveSource(index: number): ProbeSource {
 		if (this.name !== 'mock') {
-			return this.name;
+			return this.name as ProbeSource;
 		}
-		return DEMO_SOURCES[(index - 1) % DEMO_SOURCES.length];
+		return DEMO_SOURCES[(index - 1) % DEMO_SOURCES.length] as ProbeSource;
 	}
 
 	private resolveInitialStatus(index: number): ProbeStatus {
 		const mod = index % 50;
-		if (mod === 12) return 'down';
-		if (mod === 3 || mod === 28) return 'degraded';
-		if (mod === 8 || mod === 44) return 'paused';
-		if (mod === 23) return 'pending';
-		return 'up';
+		if (mod === 12) return 'down' as ProbeStatus;
+		if (mod === 3 || mod === 28) return 'degraded' as ProbeStatus;
+		if (mod === 8 || mod === 44) return 'paused' as ProbeStatus;
+		if (mod === 23) return 'pending' as ProbeStatus;
+		return 'up' as ProbeStatus;
 	}
 
-	private computeResponseTime(status: ProbeStatus): number | null {
+	private computeResponseTime(status: ProbeStatus): ProbeResponseTime | null {
 		if (status === 'down' || status === 'paused' || status === 'pending') {
 			return null;
 		}
 		if (status === 'degraded') {
-			return Math.floor(350 + Math.random() * 150);
+			return Math.floor(350 + Math.random() * 150) as ProbeResponseTime;
 		}
-		return Math.floor(50 + Math.random() * 200);
+		return Math.floor(50 + Math.random() * 200) as ProbeResponseTime;
 	}
 
-	private computeUptime(status: ProbeStatus, seedOffset: number): number {
+	private computeUptime(status: ProbeStatus, seedOffset: number): UptimePercentage {
 		const base = status === 'down' ? 96.2 : status === 'degraded' ? 97.8 : 99.4;
 		const variance = ((seedOffset % 17) / 17) * 0.6;
 		const finalValue = Math.min(100, Math.max(95, base + variance));
-		return Math.round(finalValue * 100) / 100;
+		return (Math.round(finalValue * 100) / 100) as UptimePercentage;
 	}
 
 	private simulateLiveCycle(): void {
@@ -320,7 +332,7 @@ export class MockAdapter implements MonitoringAdapter {
 							id: incidentId,
 							probeId: probe.id,
 							probeName: probe.name,
-							type: 'down',
+							type: 'down' as IncidentType,
 							startedAt: now,
 							resolvedAt: null,
 							duration: null
@@ -342,7 +354,7 @@ export class MockAdapter implements MonitoringAdapter {
 				if (probe.responseTime !== null) {
 					const delta = (Math.random() - 0.5) * 30;
 					const updated = Math.round(probe.responseTime + delta);
-					probe.responseTime = Math.min(500, Math.max(50, updated));
+					probe.responseTime = Math.min(500, Math.max(50, updated)) as ProbeResponseTime;
 				}
 			}
 		}
@@ -352,20 +364,18 @@ export class MockAdapter implements MonitoringAdapter {
 		const roll = Math.random();
 		switch (current) {
 			case 'down':
-				return roll < 0.8 ? 'up' : 'degraded';
+				return (roll < 0.8 ? 'up' : 'degraded') as ProbeStatus;
 			case 'degraded':
-				return roll < 0.7 ? 'up' : roll < 0.9 ? 'down' : 'degraded';
+				return (roll < 0.7 ? 'up' : roll < 0.9 ? 'down' : 'degraded') as ProbeStatus;
 			case 'paused':
-				return roll < 0.6 ? 'up' : 'paused';
+				return (roll < 0.6 ? 'up' : 'paused') as ProbeStatus;
 			case 'pending':
-				return roll < 0.8 ? 'up' : 'pending';
+				return (roll < 0.8 ? 'up' : 'pending') as ProbeStatus;
 			case 'maintenance':
-				return roll < 0.7 ? 'up' : 'maintenance';
+				return (roll < 0.7 ? 'up' : 'maintenance') as ProbeStatus;
 			case 'up':
 			default:
-				return roll < 0.5 ? 'degraded' : roll < 0.8 ? 'down' : 'paused';
+				return (roll < 0.5 ? 'degraded' : roll < 0.8 ? 'down' : 'paused') as ProbeStatus;
 		}
 	}
 }
-
-export default MockAdapter;

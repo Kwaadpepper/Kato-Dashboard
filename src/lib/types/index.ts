@@ -15,6 +15,7 @@ import type { ProbeId, ProbeType, StoredProbe } from './probe.type.ts';
 
 export type {
 	ClientDefaultsConfig,
+	ResolvedAdapterEntry,
 	ServerAuthConfig,
 	ServerConfig,
 	ServerNetworkConfig
@@ -87,138 +88,31 @@ export type DashboardDelta = DashboardDeltaDTO;
 export type SSEEvent = SSEEventDTO;
 
 // ============================================================================
-// MONITORING ADAPTER CONTRACT & INSTANCE CONFIGURATIONS
+// MONITORING ADAPTER CONTRACT
 // ============================================================================
-
-/**
- * Supported monitoring provider types.
- */
-export type AdapterProviderType = ProbeType;
-
-/**
- * Base repeatable configuration for any adapter instance.
- */
-export interface BaseAdapterInstanceConfig {
-  /** Unique instance identifier / alias (e.g. 'kuma_prod', 'robot_main', 'mock') */
-  id: string;
-  /** Provider type */
-  type: AdapterProviderType;
-  /** Polling interval in milliseconds (optional, falls back to provider default) */
-  pollInterval?: number;
-}
-
-/**
- * Configuration for a Mock adapter instance.
- */
-export interface MockAdapterInstanceConfig extends BaseAdapterInstanceConfig {
-  type: 'mock';
-  /** Number of simulated probes to generate (default: 50) */
-  count?: number;
-}
-
-/**
- * Configuration for an Uptime Robot adapter instance.
- */
-export interface UptimeRobotAdapterInstanceConfig extends BaseAdapterInstanceConfig {
-  type: 'uptimerobot';
-  /** Uptime Robot API Key (read-only or full-access) */
-  apiKey: string;
-  /** Optional custom API base URL override */
-  baseUrl?: string;
-}
-
-/**
- * Configuration for an Uptime Kuma adapter instance.
- */
-export interface UptimeKumaAdapterInstanceConfig extends BaseAdapterInstanceConfig {
-  type: 'uptimekuma';
-  /** Base URL of the Uptime Kuma server (e.g. https://kuma.example.com) */
-  baseUrl: string;
-  /** Bearer token / API key (required if API keys are configured in Kuma) */
-  apiKey?: string;
-}
-
-/**
- * Discriminated union of repeatable adapter instance configurations.
- */
-export type AdapterInstanceConfig =
-  | MockAdapterInstanceConfig
-  | UptimeRobotAdapterInstanceConfig
-  | UptimeKumaAdapterInstanceConfig;
-
-/**
- * Generic configuration dictionary passed to monitoring adapters.
- */
-export interface AdapterConfig {
-  [key: string]: string | number | boolean | undefined;
-}
 
 /**
  * Interface contract required for all monitoring adapters.
  */
 export interface MonitoringAdapter {
-  /** Unique adapter identifier or alias (e.g. "kuma_prod", "uptimerobot") */
+  /** Unique adapter instance name / alias (e.g. "kuma_prod") */
   readonly name: string;
-  /** Provider type (e.g. "uptimekuma", "uptimerobot", "mock") */
-  readonly type?: ProbeType;
-  /** Initializes the adapter with provider configuration */
-  initialize(config: AdapterConfig): Promise<void>;
+  /** Provider type identifier registered in AdapterProviderRegistry */
+  readonly type: ProbeType;
+  /** Optional default short prefix for legacy probe ID resolution */
+  readonly idPrefix?: string;
+  /** Optional short uppercase initials badge defined by the adapter */
+  readonly initials?: string;
+  /** Performs asynchronous provider startup / connectivity check */
+  initialize(): Promise<void>;
   /** Fetches all probes mapped at the provider edge into domain StoredProbe objects */
   fetchProbes(): Promise<StoredProbe[]>;
   /** Fetches domain incidents occurring since a given Temporal.Instant */
   fetchIncidents(since: Temporal.Instant): Promise<StoredIncident[]>;
-  /** Returns the recommended polling interval in milliseconds */
+  /** Returns the polling interval in milliseconds */
   getPollingInterval(): number;
   /** Optional probe-level domain history fetcher for detailed view */
   fetchProbeHistory?(probeId: ProbeId): Promise<StoredIncident[]>;
-}
-
-// ============================================================================
-// APPLICATION CONFIGURATION
-// ============================================================================
-
-/**
- * Global application instance configuration.
- */
-export interface KatoAppConfig {
-  /** Configured adapter instances */
-  adapters: AdapterInstanceConfig[];
-  /** Whether password protection is enabled */
-  authEnabled: boolean;
-  /** Master password hash/value (null when auth is disabled) */
-  authPassword: string | null;
-  /** HTTP server listen port */
-  port: number;
-  /** Network interface bind address */
-  host: string;
-  /** Default client configuration */
-  defaultSettings: ClientDefaultSettings;
-}
-
-/**
- * Main application instance configuration (legacy compatibility).
- */
-export interface KatoConfig {
-  /** Active monitoring adapter */
-  adapter: string;
-  /** Whether password protection is enabled */
-  authEnabled: boolean;
-  /** Master password hash/value (null when auth is disabled) */
-  authPassword: string | null;
-  /** HTTP server listen port */
-  port: number;
-  /** Network interface bind address */
-  host: string;
-}
-
-/**
- * Configuration options specific to the Uptime Robot adapter.
- */
-export interface UptimeRobotConfig extends AdapterConfig {
-  /** Uptime Robot API Key */
-  apiKey: string;
-  /** Polling interval in milliseconds */
-  pollInterval: number;
 }
 
 // ============================================================================

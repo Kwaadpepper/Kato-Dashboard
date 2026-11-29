@@ -1,4 +1,15 @@
-import type { AdapterInstanceConfig, ClientDefaultSettings } from './index.ts';
+import type { ClientDefaultSettings } from './index.ts';
+import type { ProbeType } from './probe.type.ts';
+
+/**
+ * Provider-agnostic resolved adapter entry produced by config loading
+ * and consumed by AdapterProviderRegistry.
+ */
+export type ResolvedAdapterEntry<TConfig = unknown> = Readonly<{
+	id: string;
+	type: ProbeType;
+	config: Readonly<TConfig>;
+}>;
 
 /**
  * Immutable HTTP server binding configuration.
@@ -28,6 +39,6 @@ export type ClientDefaultsConfig = Readonly<ClientDefaultSettings>;
 export type ServerConfig = Readonly<{
 	server: ServerNetworkConfig;
 	auth: ServerAuthConfig;
-	adapters: readonly AdapterInstanceConfig[];
+	adapters: readonly ResolvedAdapterEntry[];
 	clientDefaults: ClientDefaultsConfig;
 }>;

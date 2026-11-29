@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { AdapterConfig } from '../../types/index.ts';
 import {
 	toProbeId,
 	type ProbeId,
@@ -23,6 +22,11 @@ const noopLogger: Logger = {
 
 class TestAdapter extends BaseMonitoringAdapter {
 	readonly type: ProbeType = 'mock';
+	readonly initials = 'TST';
+
+	constructor(name: string, log: Logger, pollIntervalMs = 45_000) {
+		super(name, log, pollIntervalMs);
+	}
 
 	protected get defaultPrefix(): string {
 		return 'tst';
@@ -32,16 +36,10 @@ class TestAdapter extends BaseMonitoringAdapter {
 		return 'test';
 	}
 
-	async initialize(config: AdapterConfig): Promise<void> {
-		this.config = config;
-	}
+	async initialize(): Promise<void> {}
 
 	async fetchProbes(): Promise<StoredProbe[]> {
 		return Array.from(this.cachedProbes.values());
-	}
-
-	getPollingInterval(): number {
-		return this.resolvePollingInterval(45_000);
 	}
 
 	public simulateTransition(
@@ -101,12 +99,12 @@ describe('BaseMonitoringAdapter', () => {
 	});
 
 	it('uses configured pollInterval and falls back to adapter default', async () => {
-		const a = new TestAdapter('custom', noopLogger);
-		await a.initialize({ pollInterval: 7000 });
+		const a = new TestAdapter('custom', noopLogger, 7000);
+		await a.initialize();
 		assert.equal(a.getPollingInterval(), 7000);
 
 		const b = new TestAdapter('custom', noopLogger);
-		await b.initialize({});
+		await b.initialize();
 		assert.equal(b.getPollingInterval(), 45000);
 	});
 });

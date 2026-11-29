@@ -1,15 +1,20 @@
-import { toIncidentId, type StoredIncident } from '../../types/incident.type.ts';
-import type { AdapterConfig } from '../../types/index.ts';
+import { toIncidentId, type StoredIncident } from '../../../types/incident.type.ts';
 import {
-    toProbeId,
-    type ProbeId,
-    type ProbeStatus,
-    type ProbeType,
-    type StoredProbe
-} from '../../types/probe.type.ts';
-import type { Logger } from '../services/logger.ts';
-import { Temporal, parseInstant } from '../utils/temporal.ts';
-import { BaseMonitoringAdapter, type RequestError } from './base.adapter.ts';
+	toProbeId,
+	type ProbeId,
+	type ProbeSource,
+	type ProbeStatus,
+	type StoredProbe
+} from '../../../types/probe.type.ts';
+import type { Logger } from '../../services/logger.ts';
+import { Temporal, parseInstant } from '../../utils/temporal.ts';
+import { BaseMonitoringAdapter, type RequestError } from '../base.adapter.ts';
+import {
+	UPTIME_ROBOT_DEFAULT_PREFIX,
+	UPTIME_ROBOT_INITIALS,
+	UPTIME_ROBOT_TYPE,
+	type UptimeRobotConfig
+} from './config.ts';
 
 /** Monitor structure returned by Uptime Robot REST API v3 (GET /monitors). */
 interface URMonitor {
@@ -44,36 +49,27 @@ interface URResponse<T> {
  * Maps raw REST v3 payloads directly into domain StoredProbe / StoredIncident models.
  */
 export class UptimeRobotAdapter extends BaseMonitoringAdapter {
-	readonly type: ProbeType = 'uptimerobot';
+	readonly type = UPTIME_ROBOT_TYPE;
+	readonly initials = UPTIME_ROBOT_INITIALS;
 
-	private apiKey = '';
-	private baseUrl = 'https://api.uptimerobot.com/v3';
+	private readonly apiKey: string;
+	private readonly baseUrl: string;
 
 	protected get defaultPrefix(): string {
-		return 'ur';
+		return UPTIME_ROBOT_DEFAULT_PREFIX;
 	}
 
 	protected get defaultAdapterName(): string {
-		return 'uptimerobot';
+		return UPTIME_ROBOT_TYPE;
 	}
 
-	constructor(logger: Logger, name: string) {
-		super(name, logger.withContext('UptimeRobot'));
+	constructor(config: UptimeRobotConfig, logger: Logger) {
+		super(config.id, logger.withContext('UptimeRobot'), config.pollInterval);
+		this.apiKey = config.apiKey;
+		this.baseUrl = config.baseUrl;
 	}
 
-	async initialize(config: AdapterConfig): Promise<void> {
-		this.config = config;
-
-		const apiKey = String(config.apiKey || '').trim();
-		if (!apiKey) {
-			throw new Error('Missing configuration: apiKey is required.');
-		}
-		this.apiKey = apiKey;
-
-		if (config.baseUrl && typeof config.baseUrl === 'string') {
-			this.baseUrl = config.baseUrl.replace(/\/$/, '');
-		}
-
+	async initialize(): Promise<void> {
 		try {
 			const res = await this.request<URMonitor[]>('/monitors?per_page=1');
 			const total =
@@ -117,6 +113,7 @@ export class UptimeRobotAdapter extends BaseMonitoringAdapter {
 			const now = Temporal.Now.instant();
 			const newProbesMap = new Map<ProbeId, StoredProbe>();
 			const currentDownIds = new Set<ProbeId>();
+			const useDefaultInitials = this.name === this.defaultAdapterName;
 
 			for (const m of monitors) {
 				const probeId = toProbeId(this.idPrefix, m.id);
@@ -132,7 +129,8 @@ export class UptimeRobotAdapter extends BaseMonitoringAdapter {
 				newProbesMap.set(probeId, {
 					id: probeId,
 					type: this.type,
-					source: this.name,
+					source: this.name as ProbeSource,
+					...(useDefaultInitials ? { sourceInitials: this.initials } : {}),
 					name,
 					url: m.url || '',
 					status,
@@ -207,8 +205,8 @@ export class UptimeRobotAdapter extends BaseMonitoringAdapter {
 							: null;
 
 					const causeDetail = log.reason?.detail || '';
-                    const causeCode = log.reason?.code ? String(log.reason.code) : '';
-                    const separator = causeCode && causeDetail ? ' - ' : '';
+					const causeCode = log.reason?.code ? String(log.reason.code) : '';
+					const separator = causeCode && causeDetail ? ' - ' : '';
 					const cause =
 						causeCode || causeDetail
 							? `${causeCode}${separator}${causeDetail}`
@@ -255,10 +253,6 @@ export class UptimeRobotAdapter extends BaseMonitoringAdapter {
 		);
 	}
 
-	getPollingInterval(): number {
-		return this.resolvePollingInterval(30_000);
-	}
-
 	// ============================================================================
 	// PROVIDER-SPECIFIC HELPERS
 	// ============================================================================
@@ -279,21 +273,21 @@ export class UptimeRobotAdapter extends BaseMonitoringAdapter {
 		switch (normalized) {
 			case '0':
 			case 'PAUSED':
-				return 'paused';
+				return 'paused' as ProbeStatus;
 			case '1':
 			case 'PENDING':
-				return 'pending';
+				return 'pending' as ProbeStatus;
 			case '2':
 			case 'UP':
-				return 'up';
+				return 'up' as ProbeStatus;
 			case '8':
 			case 'DEGRADED':
-				return 'degraded';
+				return 'degraded' as ProbeStatus;
 			case '9':
 			case 'DOWN':
-				return 'down';
+				return 'down' as ProbeStatus;
 			default:
-				return 'up';
+				return 'up' as ProbeStatus;
 		}
 	}
 
@@ -310,5 +304,3 @@ export class UptimeRobotAdapter extends BaseMonitoringAdapter {
 		return (await response.json()) as URResponse<T>;
 	}
 }
-
-export default UptimeRobotAdapter;

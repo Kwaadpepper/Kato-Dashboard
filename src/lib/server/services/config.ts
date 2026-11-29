@@ -1,11 +1,16 @@
 import type {
 	ClientDefaultsConfig,
+	ResolvedAdapterEntry,
 	ServerAuthConfig,
 	ServerConfig,
 	ServerNetworkConfig
 } from '../../types/config.type.ts';
-import type { AdapterInstanceConfig } from '../../types/index.ts';
-import { parseServerConfig, type EnvRecord } from '../config/loader.ts';
+import { adapterProviderRegistry, type AdapterProviderRegistry } from '../adapters/index.ts';
+import {
+	parseServerConfig,
+	type ConfigSource,
+	type EnvRecord
+} from '../config/index.ts';
 import { logger, type Logger } from './logger.ts';
 
 /**
@@ -22,11 +27,14 @@ export class ConfigService {
 	}
 
 	/**
-	 * Parses, validates, and freezes configuration from the environment.
+	 * Parses, validates, and freezes configuration from the environment or ConfigSource.
 	 * Logs all validation issues and throws ConfigValidationError on failure (hard fail-fast).
 	 */
-	public load(env: EnvRecord = process.env): ServerConfig {
-		const result = parseServerConfig(env);
+	public load(
+		sourceOrEnv: ConfigSource | EnvRecord = process.env,
+		registry: AdapterProviderRegistry = adapterProviderRegistry
+	): ServerConfig {
+		const result = parseServerConfig(sourceOrEnv, registry);
 		if (!result.ok) {
 			this.current = null;
 			this.logger.error(result.error.message);
@@ -56,7 +64,7 @@ export class ConfigService {
 		return this.get().auth;
 	}
 
-	public getAdapters(): readonly AdapterInstanceConfig[] {
+	public getAdapters(): readonly ResolvedAdapterEntry[] {
 		return this.get().adapters;
 	}
 

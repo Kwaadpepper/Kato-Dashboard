@@ -13,6 +13,7 @@ import type {
 export type ProbeDTO = Readonly<{
 	id: string;
 	source: ProbeSource;
+	sourceInitials?: string;
 	name: string;
 	url: string;
 	status: ProbeStatus;

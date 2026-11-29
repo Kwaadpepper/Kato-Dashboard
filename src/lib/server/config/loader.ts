@@ -1,25 +1,21 @@
-import type { ServerConfig } from '../../types/config.type.ts';
-import type { AdapterInstanceConfig, AdapterProviderType } from '../../types/index.ts';
+import type { ResolvedAdapterEntry, ServerConfig } from '../../types/config.type.ts';
+import {
+	adapterProviderRegistry,
+	type AdapterProvider,
+	type AdapterProviderRegistry
+} from '../adapters/index.ts';
 import type { Result } from '../utils/validation.ts';
 import {
 	authEnvSchema,
 	clientDefaultsEnvSchema,
-	DEFAULT_MOCK_COUNT,
-	DEFAULT_UPTIMEKUMA_POLL_INTERVAL,
-	DEFAULT_UPTIMEROBOT_POLL_INTERVAL,
-	isValidHttpUrl,
-	networkEnvSchema,
-	optionalPositiveIntEnv,
-	strictIntEnv,
-	SUPPORTED_ADAPTER_TYPES
+	networkEnvSchema
 } from './schema.ts';
-
-export type EnvRecord = Readonly<Record<string, string | undefined>>;
-
-export type ConfigIssue = Readonly<{
-	key: string;
-	message: string;
-}>;
+import {
+	EnvConfigSource,
+	type ConfigIssue,
+	type ConfigSource,
+	type EnvRecord
+} from './source.ts';
 
 /**
  * Aggregated fail-fast configuration error (Hoplite-style report of all invalid env vars).
@@ -37,9 +33,16 @@ export class ConfigValidationError extends Error {
 	}
 }
 
-const VALID_ADAPTER_TYPE_SET: ReadonlySet<string> = new Set<AdapterProviderType>(
-	SUPPORTED_ADAPTER_TYPES
-);
+function isConfigSource(value: ConfigSource | EnvRecord): value is ConfigSource {
+	return (
+		value !== null &&
+		typeof value === 'object' &&
+		'get' in value &&
+		typeof (value as ConfigSource).get === 'function' &&
+		'scoped' in value &&
+		typeof (value as ConfigSource).scoped === 'function'
+	);
+}
 
 function deepFreeze<T>(value: T): T {
 	if (value === null || typeof value !== 'object') {
@@ -52,11 +55,15 @@ function deepFreeze<T>(value: T): T {
 	return value;
 }
 
-function parseAdapters(env: EnvRecord, issues: ConfigIssue[]): AdapterInstanceConfig[] {
-	const configs: AdapterInstanceConfig[] = [];
+function parseAdapters(
+	source: ConfigSource,
+	registry: AdapterProviderRegistry,
+	issues: ConfigIssue[]
+): ResolvedAdapterEntry[] {
+	const entries: ResolvedAdapterEntry[] = [];
 
-	// 1. Named multi-instances mode (KATO_ADAPTERS)
-	const rawAdapters = env.KATO_ADAPTERS?.trim();
+	// 1. Named multi-instance mode (KATO_ADAPTERS)
+	const rawAdapters = source.get('KATO_ADAPTERS');
 	if (rawAdapters) {
 		const aliases = rawAdapters
 			.split(',')
@@ -65,230 +72,116 @@ function parseAdapters(env: EnvRecord, issues: ConfigIssue[]): AdapterInstanceCo
 
 		if (aliases.length === 0) {
 			issues.push({
-				key: 'KATO_ADAPTERS',
+				key: source.resolveKey('KATO_ADAPTERS'),
 				message: 'Must declare at least one adapter alias'
 			});
-			return configs;
+			return entries;
 		}
 
 		for (const alias of aliases) {
 			const aliasUpper = alias.toUpperCase().replace(/[^A-Z0-9_]/g, '_');
-			const typeKey = `ADAPTER_${aliasUpper}_TYPE`;
-			const rawType = env[typeKey]?.trim().toLowerCase();
+			const scoped = source.scoped(`ADAPTER_${aliasUpper}_`);
+			const rawTypeValue = scoped.get('TYPE');
+			const rawType = rawTypeValue?.toLowerCase();
 
-			let type: AdapterProviderType;
+			let provider: AdapterProvider | undefined;
 			if (rawType) {
-				if (!VALID_ADAPTER_TYPE_SET.has(rawType)) {
+				provider = registry.get(rawType);
+				if (!provider) {
 					issues.push({
-						key: typeKey,
-						message: `Invalid adapter type "${env[typeKey]?.trim()}" (expected one of: ${SUPPORTED_ADAPTER_TYPES.join(', ')})`
+						key: scoped.resolveKey('TYPE'),
+						message: `Invalid adapter type "${rawTypeValue}" (expected one of: ${registry.getSupportedTypes().join(', ')})`
 					});
 					continue;
 				}
-				type = rawType as AdapterProviderType;
-			} else if (alias.toLowerCase().includes('kuma')) {
-				type = 'uptimekuma';
-			} else if (alias.toLowerCase().includes('robot')) {
-				type = 'uptimerobot';
 			} else {
-				type = 'mock';
+				provider = registry.inferForAlias(alias) ?? registry.getDefault();
+				if (!provider) {
+					issues.push({
+						key: scoped.resolveKey('TYPE'),
+						message: `Could not infer adapter type for "${alias}" (expected one of: ${registry.getSupportedTypes().join(', ')})`
+					});
+					continue;
+				}
 			}
 
-			const pollKey = `ADAPTER_${aliasUpper}_POLL_INTERVAL`;
-			const pollResult = optionalPositiveIntEnv(1).safeParse(env[pollKey]);
-			if (!pollResult.success) {
-				issues.push({ key: pollKey, message: pollResult.error.issues[0]?.message ?? 'Invalid value' });
-			}
-			const pollInterval = pollResult.success ? pollResult.data : undefined;
-
-			if (type === 'mock') {
-				const countKey = `ADAPTER_${aliasUpper}_COUNT`;
-				const countResult = strictIntEnv(DEFAULT_MOCK_COUNT, { min: 1 }).safeParse(env[countKey]);
-				if (!countResult.success) {
-					issues.push({
-						key: countKey,
-						message: countResult.error.issues[0]?.message ?? 'Invalid value'
-					});
-					continue;
-				}
-				configs.push({
+			const res = provider.parseConfig({
+				id: alias,
+				source: scoped,
+				mode: 'named'
+			});
+			if (!res.ok) {
+				issues.push(...res.error);
+			} else {
+				entries.push({
 					id: alias,
-					type: 'mock',
-					count: countResult.data,
-					...(pollInterval !== undefined ? { pollInterval } : {})
-				});
-			} else if (type === 'uptimerobot') {
-				const apiKeyKey = `ADAPTER_${aliasUpper}_API_KEY`;
-				const apiKey = env[apiKeyKey]?.trim() ?? '';
-				if (!apiKey) {
-					issues.push({
-						key: apiKeyKey,
-						message: `API key is required for uptimerobot adapter "${alias}"`
-					});
-					continue;
-				}
-				const baseUrlKey = `ADAPTER_${aliasUpper}_BASE_URL`;
-				const rawBaseUrl = env[baseUrlKey]?.trim();
-				if (rawBaseUrl && !isValidHttpUrl(rawBaseUrl)) {
-					issues.push({
-						key: baseUrlKey,
-						message: `Invalid HTTP(S) URL "${rawBaseUrl}"`
-					});
-					continue;
-				}
-				configs.push({
-					id: alias,
-					type: 'uptimerobot',
-					apiKey,
-					...(rawBaseUrl ? { baseUrl: rawBaseUrl.replace(/\/$/, '') } : {}),
-					pollInterval: pollInterval ?? DEFAULT_UPTIMEROBOT_POLL_INTERVAL
-				});
-			} else if (type === 'uptimekuma') {
-				const urlKey = `ADAPTER_${aliasUpper}_URL`;
-				const baseUrl = env[urlKey]?.trim() ?? '';
-				if (!baseUrl || !isValidHttpUrl(baseUrl)) {
-					issues.push({
-						key: urlKey,
-						message: baseUrl
-							? `Invalid HTTP(S) URL "${baseUrl}"`
-							: `Base URL is required for uptimekuma adapter "${alias}"`
-					});
-					continue;
-				}
-				const apiKey = env[`ADAPTER_${aliasUpper}_API_KEY`]?.trim();
-				configs.push({
-					id: alias,
-					type: 'uptimekuma',
-					baseUrl: baseUrl.replace(/\/$/, ''),
-					apiKey: apiKey || undefined,
-					pollInterval: pollInterval ?? DEFAULT_UPTIMEKUMA_POLL_INTERVAL
+					type: provider.type,
+					config: res.value
 				});
 			}
 		}
 
-		return configs;
+		return entries;
 	}
 
-	// 2. Simple / historical mode (KATO_ADAPTER, ADAPTER_TYPE, or auto-detect)
-	const explicitAdapterKey = env.KATO_ADAPTER?.trim() ? 'KATO_ADAPTER' : 'ADAPTER_TYPE';
-	const explicitAdapter = (env.KATO_ADAPTER || env.ADAPTER_TYPE || '').trim();
-	const rawUrKey = env.UPTIMEROBOT_API_KEY?.trim() ?? '';
-	const rawKumaUrl = env.UPTIME_KUMA_URL?.trim() ?? '';
+	// 2. Simple / legacy mode (KATO_ADAPTER, ADAPTER_TYPE, or auto-detect)
+	const explicitKey = source.has('KATO_ADAPTER') ? 'KATO_ADAPTER' : 'ADAPTER_TYPE';
+	const explicit = source.get('KATO_ADAPTER') ?? source.get('ADAPTER_TYPE');
+	const defaultProvider = registry.getDefault();
+	const autoDetected = registry.getAll().filter((provider) => provider.canAutoDetect?.(source));
 
-	const hasValidUrKey =
-		rawUrKey.length > 0 && rawUrKey.toLowerCase() !== 'your_uptimerobot_api_key_here';
-	const hasValidKumaUrl =
-		rawKumaUrl.length > 0 &&
-		rawKumaUrl.toLowerCase().replace(/\/$/, '') !== 'https://kuma.example.com';
-
-	let tokens: string[];
+	let providers: AdapterProvider[] = [];
 	if (
-		(!explicitAdapter || explicitAdapter.toLowerCase() === 'mock') &&
-		(hasValidUrKey || hasValidKumaUrl)
+		(!explicit || (defaultProvider && explicit.toLowerCase() === defaultProvider.type)) &&
+		autoDetected.length > 0
 	) {
-		tokens = [];
-		if (hasValidUrKey) tokens.push('uptimerobot');
-		if (hasValidKumaUrl) tokens.push('uptimekuma');
+		providers = autoDetected;
 	} else {
-		const legacyAdapters = explicitAdapter || 'mock';
-		tokens = legacyAdapters
-			.split(',')
-			.map((s) => s.trim().toLowerCase())
-			.filter(Boolean);
-	}
-
-	for (const token of tokens) {
-		if (!VALID_ADAPTER_TYPE_SET.has(token)) {
+		const rawList = explicit ?? defaultProvider?.type;
+		if (!rawList) {
 			issues.push({
-				key: explicitAdapterKey,
-				message: `Unsupported adapter "${token}" (expected one of: ${SUPPORTED_ADAPTER_TYPES.join(', ')})`
+				key: source.resolveKey(explicitKey),
+				message: 'No adapter configured and no default adapter provider is registered'
 			});
-			continue;
+			return entries;
 		}
 
-		if (token === 'uptimerobot') {
-			const apiKey = rawUrKey;
-			if (!apiKey) {
+		const tokens = rawList
+			.split(',')
+			.map((s) => s.trim())
+			.filter(Boolean);
+
+		for (const token of tokens) {
+			const provider = registry.get(token.toLowerCase());
+			if (!provider) {
 				issues.push({
-					key: 'UPTIMEROBOT_API_KEY',
-					message: 'UPTIMEROBOT_API_KEY is required when uptimerobot adapter is enabled'
+					key: source.resolveKey(explicitKey),
+					message: `Unsupported adapter "${token}" (expected one of: ${registry.getSupportedTypes().join(', ')})`
 				});
 				continue;
 			}
-			const pollResult = strictIntEnv(DEFAULT_UPTIMEROBOT_POLL_INTERVAL, { min: 1 }).safeParse(
-				env.UPTIMEROBOT_POLL_INTERVAL
-			);
-			if (!pollResult.success) {
-				issues.push({
-					key: 'UPTIMEROBOT_POLL_INTERVAL',
-					message: pollResult.error.issues[0]?.message ?? 'Invalid value'
-				});
-				continue;
-			}
-			const rawBaseUrl = env.UPTIMEROBOT_BASE_URL?.trim();
-			if (rawBaseUrl && !isValidHttpUrl(rawBaseUrl)) {
-				issues.push({
-					key: 'UPTIMEROBOT_BASE_URL',
-					message: `Invalid HTTP(S) URL "${rawBaseUrl}"`
-				});
-				continue;
-			}
-			configs.push({
-				id: 'uptimerobot',
-				type: 'uptimerobot',
-				apiKey,
-				...(rawBaseUrl ? { baseUrl: rawBaseUrl.replace(/\/$/, '') } : {}),
-				pollInterval: pollResult.data
-			});
-		} else if (token === 'uptimekuma') {
-			const baseUrl = rawKumaUrl;
-			if (!baseUrl || !isValidHttpUrl(baseUrl)) {
-				issues.push({
-					key: 'UPTIME_KUMA_URL',
-					message: baseUrl
-						? `Invalid HTTP(S) URL "${baseUrl}"`
-						: 'UPTIME_KUMA_URL is required when uptimekuma adapter is enabled'
-				});
-				continue;
-			}
-			const pollResult = strictIntEnv(DEFAULT_UPTIMEKUMA_POLL_INTERVAL, { min: 1 }).safeParse(
-				env.UPTIME_KUMA_POLL_INTERVAL
-			);
-			if (!pollResult.success) {
-				issues.push({
-					key: 'UPTIME_KUMA_POLL_INTERVAL',
-					message: pollResult.error.issues[0]?.message ?? 'Invalid value'
-				});
-				continue;
-			}
-			const apiKey = env.UPTIME_KUMA_API_KEY?.trim();
-			configs.push({
-				id: 'uptimekuma',
-				type: 'uptimekuma',
-				baseUrl: baseUrl.replace(/\/$/, ''),
-				apiKey: apiKey || undefined,
-				pollInterval: pollResult.data
-			});
-		} else if (token === 'mock') {
-			const countResult = strictIntEnv(DEFAULT_MOCK_COUNT, { min: 1 }).safeParse(
-				env.KATO_MOCK_COUNT
-			);
-			if (!countResult.success) {
-				issues.push({
-					key: 'KATO_MOCK_COUNT',
-					message: countResult.error.issues[0]?.message ?? 'Invalid value'
-				});
-				continue;
-			}
-			configs.push({
-				id: 'mock',
-				type: 'mock',
-				count: countResult.data
+			providers.push(provider);
+		}
+	}
+
+	for (const provider of providers) {
+		const res = provider.parseConfig({
+			id: provider.type,
+			source,
+			mode: 'legacy'
+		});
+		if (!res.ok) {
+			issues.push(...res.error);
+		} else {
+			entries.push({
+				id: provider.type,
+				type: provider.type,
+				config: res.value
 			});
 		}
 	}
 
-	return configs;
+	return entries;
 }
 
 /**
@@ -296,13 +189,15 @@ function parseAdapters(env: EnvRecord, issues: ConfigIssue[]): AdapterInstanceCo
  * and aggregates all validation issues (Hoplite-style).
  */
 export function parseServerConfig(
-	env: EnvRecord = process.env
+	sourceOrEnv: ConfigSource | EnvRecord = process.env,
+	registry: AdapterProviderRegistry = adapterProviderRegistry
 ): Result<ServerConfig, ConfigValidationError> {
+	const source = isConfigSource(sourceOrEnv) ? sourceOrEnv : new EnvConfigSource(sourceOrEnv);
 	const issues: ConfigIssue[] = [];
 
 	const networkResult = networkEnvSchema.safeParse({
-		HOST: env.HOST,
-		PORT: env.PORT
+		HOST: source.get('HOST'),
+		PORT: source.get('PORT')
 	});
 	if (!networkResult.success) {
 		for (const issue of networkResult.error.issues) {
@@ -314,8 +209,8 @@ export function parseServerConfig(
 	}
 
 	const authResult = authEnvSchema.safeParse({
-		KATO_AUTH_ENABLED: env.KATO_AUTH_ENABLED,
-		KATO_AUTH_PASSWORD: env.KATO_AUTH_PASSWORD
+		KATO_AUTH_ENABLED: source.get('KATO_AUTH_ENABLED'),
+		KATO_AUTH_PASSWORD: source.get('KATO_AUTH_PASSWORD')
 	});
 	if (!authResult.success) {
 		for (const issue of authResult.error.issues) {
@@ -327,15 +222,15 @@ export function parseServerConfig(
 	}
 
 	const clientResult = clientDefaultsEnvSchema.safeParse({
-		KATO_DEFAULT_LOCALE: env.KATO_DEFAULT_LOCALE,
-		KATO_DEFAULT_THEME: env.KATO_DEFAULT_THEME,
-		KATO_DEFAULT_TIME_FORMAT: env.KATO_DEFAULT_TIME_FORMAT,
-		KATO_DEFAULT_TIME_ZONE: env.KATO_DEFAULT_TIME_ZONE,
-		KATO_DEFAULT_SHOW_SECONDS: env.KATO_DEFAULT_SHOW_SECONDS,
-		KATO_DEFAULT_SOUND_ENABLED: env.KATO_DEFAULT_SOUND_ENABLED,
-		KATO_DEFAULT_NOTIFICATIONS_ENABLED: env.KATO_DEFAULT_NOTIFICATIONS_ENABLED,
-		KATO_DEFAULT_MARQUEE_SPEED: env.KATO_DEFAULT_MARQUEE_SPEED,
-		KATO_DEFAULT_SORT_MODE: env.KATO_DEFAULT_SORT_MODE
+		KATO_DEFAULT_LOCALE: source.get('KATO_DEFAULT_LOCALE'),
+		KATO_DEFAULT_THEME: source.get('KATO_DEFAULT_THEME'),
+		KATO_DEFAULT_TIME_FORMAT: source.get('KATO_DEFAULT_TIME_FORMAT'),
+		KATO_DEFAULT_TIME_ZONE: source.get('KATO_DEFAULT_TIME_ZONE'),
+		KATO_DEFAULT_SHOW_SECONDS: source.get('KATO_DEFAULT_SHOW_SECONDS'),
+		KATO_DEFAULT_SOUND_ENABLED: source.get('KATO_DEFAULT_SOUND_ENABLED'),
+		KATO_DEFAULT_NOTIFICATIONS_ENABLED: source.get('KATO_DEFAULT_NOTIFICATIONS_ENABLED'),
+		KATO_DEFAULT_MARQUEE_SPEED: source.get('KATO_DEFAULT_MARQUEE_SPEED'),
+		KATO_DEFAULT_SORT_MODE: source.get('KATO_DEFAULT_SORT_MODE')
 	});
 	if (!clientResult.success) {
 		for (const issue of clientResult.error.issues) {
@@ -346,7 +241,7 @@ export function parseServerConfig(
 		}
 	}
 
-	const adapters = parseAdapters(env, issues);
+	const adapters = parseAdapters(source, registry, issues);
 
 	if (
 		issues.length > 0 ||
@@ -387,8 +282,11 @@ export function parseServerConfig(
  * Loads and validates the immutable server configuration.
  * Throws ConfigValidationError immediately on any invalid environment variable (hard fail-fast).
  */
-export function loadServerConfig(env: EnvRecord = process.env): ServerConfig {
-	const result = parseServerConfig(env);
+export function loadServerConfig(
+	sourceOrEnv: ConfigSource | EnvRecord = process.env,
+	registry: AdapterProviderRegistry = adapterProviderRegistry
+): ServerConfig {
+	const result = parseServerConfig(sourceOrEnv, registry);
 	if (!result.ok) {
 		throw result.error;
 	}

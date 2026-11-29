@@ -50,25 +50,21 @@ function hashString(str: string): number {
 }
 
 /**
- * Extracts 2 to 4 uppercase initials from a source provider name.
+ * Extracts 2 to 4 uppercase initials from a source name.
  *
  * Examples:
- * - "Uptime Kuma" -> "UK"
- * - "UptimeRobot" -> "UR"
- * - "UptimeKuma (dev)" -> "UKD"
+ * - "Status Page" -> "SP"
+ * - "CloudWatch" -> "CW"
+ * - "StatusPage (dev)" -> "SPD"
  * - "kuma_prod" -> "KP"
  * - "kuma-1" -> "K1"
- * - "mock" -> "MOK"
+ * - "prometheus" -> "PRO"
  */
 export function getSourceInitials(sourceName: string): string {
 	const trimmed = sourceName.trim();
 	if (!trimmed) return 'SRC';
 
-	const lower = trimmed.toLowerCase();
-	if (lower === 'uptimerobot') return 'UR';
-	if (lower === 'uptimekuma') return 'UK';
-
-	// Check for parenthetical identifier like "UptimeKuma (prod)" -> "UKP"
+	// Check for parenthetical identifier like "StatusPage (prod)" -> "SPP"
 	const parenMatch = trimmed.match(/^([^(]+)\(([^)]+)\)$/);
 	if (parenMatch) {
 		const mainInitials = getSourceInitials(parenMatch[1]).slice(0, 2);
@@ -85,7 +81,7 @@ export function getSourceInitials(sourceName: string): string {
 		return (mainInitials + subInitials).toUpperCase().slice(0, 4);
 	}
 
-	// Split camelCase / PascalCase words like "UptimeKuma" -> "Uptime Kuma"
+	// Split camelCase / PascalCase words like "AcmeMonitor" -> "Acme Monitor"
 	const spaced = trimmed.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
 
 	// Split by space, underscore, or hyphen
@@ -111,9 +107,13 @@ export function getSourceInitials(sourceName: string): string {
 /**
  * Returns the source badge descriptor including initials and deterministic color styling.
  */
-export function getSourceBadge(source: string | null | undefined): SourceBadge {
+export function getSourceBadge(
+	source: string | null | undefined,
+	customInitials?: string | null
+): SourceBadge {
 	const rawSource = (source || 'Default').trim();
-	const initials = getSourceInitials(rawSource);
+	const normalizedCustom = customInitials?.trim().toUpperCase();
+	const initials = normalizedCustom || getSourceInitials(rawSource);
 	const colorIndex = hashString(rawSource.toLowerCase()) % SOURCE_PALETTE.length;
 	const palette = SOURCE_PALETTE[colorIndex];
 

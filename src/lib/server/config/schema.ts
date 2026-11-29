@@ -1,7 +1,6 @@
 import * as z from 'zod';
 import type { ClientDefaultsConfig } from '../../types/config.type.ts';
 import type {
-	AdapterProviderType,
 	MarqueeSpeed,
 	SortMode,
 	SupportedLocale,
@@ -26,20 +25,12 @@ export const DEFAULT_CLIENT_SETTINGS: ClientDefaultsConfig = Object.freeze({
 
 export const DEFAULT_SERVER_HOST = '0.0.0.0';
 export const DEFAULT_SERVER_PORT = 3000;
-export const DEFAULT_MOCK_COUNT = 50;
-export const DEFAULT_UPTIMEROBOT_POLL_INTERVAL = 30_000;
-export const DEFAULT_UPTIMEKUMA_POLL_INTERVAL = 60_000;
 
 export const SUPPORTED_LOCALES = ['en', 'fr'] as const satisfies readonly SupportedLocale[];
 export const SUPPORTED_THEMES = ['dark', 'light', 'amoled', 'auto'] as const satisfies readonly Theme[];
 export const SUPPORTED_TIME_FORMATS = ['24h', '12h'] as const satisfies readonly TimeFormat[];
 export const SUPPORTED_MARQUEE_SPEEDS = ['slow', 'normal', 'fast'] as const satisfies readonly MarqueeSpeed[];
 export const SUPPORTED_SORT_MODES = ['smart', 'alpha', 'group'] as const satisfies readonly SortMode[];
-export const SUPPORTED_ADAPTER_TYPES = [
-	'mock',
-	'uptimerobot',
-	'uptimekuma'
-] as const satisfies readonly AdapterProviderType[];
 
 /**
  * Strict boolean env parser:

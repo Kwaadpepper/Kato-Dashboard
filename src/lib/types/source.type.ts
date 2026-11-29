@@ -1,7 +1,7 @@
 import * as z from 'zod';
 
-/** Active monitoring source identifier (e.g. "uptimerobot", "kuma_prod", "mock") */
-export type SourceId = string & { readonly __brand: unique symbol };
+/** Active monitoring source identifier (e.g. "kuma_prod", "primary") */
+export type SourceId = string & { readonly __brand: unique symbol } & { type: 'SourceId' };
 
 export const sourceIdSchema = z
 	.string()

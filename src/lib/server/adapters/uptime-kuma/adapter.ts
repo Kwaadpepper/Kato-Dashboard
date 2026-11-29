@@ -1,14 +1,22 @@
-import type { AdapterConfig } from '../../types/index.ts';
 import {
-    toProbeId,
-    type ProbeId,
-    type ProbeStatus,
-    type ProbeType,
-    type StoredProbe
-} from '../../types/probe.type.ts';
-import type { Logger } from '../services/logger.ts';
-import { Temporal } from '../utils/temporal.ts';
-import { BaseMonitoringAdapter, type RequestError } from './base.adapter.ts';
+	toProbeId,
+	type Criticality,
+	type ProbeId,
+	type ProbeResponseTime,
+	type ProbeSource,
+	type ProbeStatus,
+	type ProbeType,
+	type StoredProbe
+} from '../../../types/probe.type.ts';
+import type { Logger } from '../../services/logger.ts';
+import { Temporal } from '../../utils/temporal.ts';
+import { BaseMonitoringAdapter, type RequestError } from '../base.adapter.ts';
+import {
+	UPTIME_KUMA_DEFAULT_PREFIX,
+	UPTIME_KUMA_INITIALS,
+	UPTIME_KUMA_TYPE,
+	type UptimeKumaConfig
+} from './config.ts';
 
 /** Parsed line from the Prometheus /metrics endpoint */
 interface ParsedMetric {
@@ -22,38 +30,32 @@ interface ParsedMetric {
  * UptimeKuma adapter for Kato Dashboard — parses Prometheus /metrics directly into domain models.
  */
 export class UptimeKumaAdapter extends BaseMonitoringAdapter {
-	readonly type: ProbeType = 'uptimekuma';
+	readonly type: ProbeType = UPTIME_KUMA_TYPE;
+	readonly initials = UPTIME_KUMA_INITIALS;
 
-	private apiKey = '';
-	private baseUrl = '';
+	private readonly apiKey: string;
+	private readonly baseUrl: string;
 
 	protected get defaultPrefix(): string {
-		return 'uk';
+		return UPTIME_KUMA_DEFAULT_PREFIX;
 	}
 
 	protected get defaultAdapterName(): string {
-		return 'uptimekuma';
+		return UPTIME_KUMA_TYPE;
 	}
 
-	constructor(logger: Logger, name: string) {
-		super(name, logger.withContext('UptimeKuma'));
+	constructor(config: UptimeKumaConfig, logger: Logger) {
+		super(config.id, logger.withContext('UptimeKuma'), config.pollInterval);
+		this.baseUrl = config.baseUrl.replace(/\/+$/, '');
+		this.apiKey = (config.apiKey ?? '').trim();
 	}
 
-	async initialize(config: AdapterConfig): Promise<void> {
-		this.config = config;
-
-		const baseUrl = String(config.baseUrl || '').replace(/\/$/, '');
-		if (!baseUrl) {
-			throw new Error('Missing configuration: baseUrl is required.');
-		}
-		this.baseUrl = baseUrl;
-		this.apiKey = String(config.apiKey || '').trim();
-
+	async initialize(): Promise<void> {
 		try {
 			const text = await this.fetchMetricsText();
 			const statuses = this.parseMetricLines(text, 'monitor_status');
 			this.logger.info(
-				`Connected to ${baseUrl}. Monitors found: ${Object.keys(statuses).length}`
+				`Connected to ${this.baseUrl}. Monitors found: ${Object.keys(statuses).length}`
 			);
 		} catch (err: unknown) {
 			const reqErr = err as RequestError;
@@ -74,12 +76,15 @@ export class UptimeKumaAdapter extends BaseMonitoringAdapter {
 			const now = Temporal.Now.instant();
 			const newProbesMap = new Map<ProbeId, StoredProbe>();
 			const currentDownIds = new Set<ProbeId>();
+			const useDefaultInitials = this.name === this.defaultAdapterName;
 
 			for (const [key, metric] of Object.entries(statuses)) {
 				const probeId = toProbeId(this.idPrefix, key);
 				const status = this.mapStatus(metric.value);
 				const rawRt = responseTimes[key]?.value;
-				const responseTime = rawRt !== undefined && rawRt !== null && rawRt >= 0 ? rawRt : null;
+				const responseTime = (
+					rawRt !== undefined && rawRt !== null && rawRt >= 0 ? rawRt : null
+				) as ProbeResponseTime | null;
 
 				this.trackIncidentState(probeId, metric.name, status, now);
 				if (status === 'down') currentDownIds.add(probeId);
@@ -89,7 +94,8 @@ export class UptimeKumaAdapter extends BaseMonitoringAdapter {
 				newProbesMap.set(probeId, {
 					id: probeId,
 					type: this.type,
-					source: this.name,
+					source: this.name as ProbeSource,
+					...(useDefaultInitials ? { sourceInitials: this.initials } : {}),
 					name: metric.name,
 					url: metric.url,
 					status,
@@ -98,7 +104,7 @@ export class UptimeKumaAdapter extends BaseMonitoringAdapter {
 					uptime7d: null,
 					lastCheck: now,
 					group: null,
-					criticality: 'medium',
+					criticality: 'medium' as Criticality,
 					...(downSince ? { downSince } : {})
 				});
 			}
@@ -122,10 +128,6 @@ export class UptimeKumaAdapter extends BaseMonitoringAdapter {
 		}
 	}
 
-	getPollingInterval(): number {
-		return this.resolvePollingInterval(60_000);
-	}
-
 	// ============================================================================
 	// PROVIDER-SPECIFIC HELPERS
 	// ============================================================================
@@ -137,14 +139,14 @@ export class UptimeKumaAdapter extends BaseMonitoringAdapter {
 	private mapStatus(value: number): ProbeStatus {
 		switch (value) {
 			case 1:
-				return 'up';
+				return 'up' as ProbeStatus;
 			case 2:
-				return 'pending';
+				return 'pending' as ProbeStatus;
 			case 3:
-				return 'maintenance';
+				return 'maintenance' as ProbeStatus;
 			case 0:
 			default:
-				return 'down';
+				return 'down' as ProbeStatus;
 		}
 	}
 

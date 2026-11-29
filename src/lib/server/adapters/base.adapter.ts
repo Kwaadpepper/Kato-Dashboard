@@ -3,7 +3,7 @@ import {
     type IncidentId,
     type StoredIncident
 } from '../../types/incident.type.ts';
-import type { AdapterConfig, MonitoringAdapter } from '../../types/index.ts';
+import type { MonitoringAdapter } from '../../types/index.ts';
 import type { ProbeId, ProbeStatus, ProbeType, StoredProbe } from '../../types/probe.type.ts';
 import type { Logger } from '../services/logger.ts';
 import { Temporal } from '../utils/temporal.ts';
@@ -30,7 +30,7 @@ export interface HttpFetchOptions {
 }
 
 /**
- * Shared base class for remote HTTP monitoring adapters (UptimeRobot, UptimeKuma, etc.).
+ * Shared base class for monitoring adapters.
  *
  * Acts as the provider anti-corruption base: subclasses parse raw external payloads
  * and emit pure domain objects (`StoredProbe`, `StoredIncident`, `Temporal.Instant`).
@@ -38,8 +38,8 @@ export interface HttpFetchOptions {
 export abstract class BaseMonitoringAdapter implements MonitoringAdapter {
 	readonly name: string;
 	abstract readonly type: ProbeType;
+	abstract readonly initials: string;
 
-	protected config: AdapterConfig = {};
 	protected cachedProbes: Map<ProbeId, StoredProbe> = new Map();
 	protected readonly downMonitors: Map<ProbeId, ActiveIncidentInfo> = new Map();
 	protected resolvedIncidents: StoredIncident[] = [];
@@ -48,22 +48,27 @@ export abstract class BaseMonitoringAdapter implements MonitoringAdapter {
 	private static readonly MAX_RESOLVED_INCIDENTS = 1000;
 
 	protected readonly logger: Logger;
+	protected readonly pollIntervalMs: number;
 
-	constructor(name: string, logger: Logger) {
+	constructor(name: string, logger: Logger, pollIntervalMs: number) {
 		this.name = name;
 		this.logger = logger;
+		this.pollIntervalMs = pollIntervalMs;
 	}
 
 	protected abstract get defaultPrefix(): string;
 	protected abstract get defaultAdapterName(): string;
 
-	protected get idPrefix(): string {
+	get idPrefix(): string {
 		return this.name === this.defaultAdapterName ? this.defaultPrefix : this.name;
 	}
 
-	abstract initialize(config: AdapterConfig): Promise<void>;
+	abstract initialize(): Promise<void>;
 	abstract fetchProbes(): Promise<StoredProbe[]>;
-	abstract getPollingInterval(): number;
+
+	getPollingInterval(): number {
+		return this.pollIntervalMs;
+	}
 
 	/**
 	 * Returns currently active (DOWN) and recently resolved domain incidents from in-memory tracking.
@@ -101,7 +106,7 @@ export abstract class BaseMonitoringAdapter implements MonitoringAdapter {
 
 	/**
 	 * Default in-memory per-probe domain incident history.
-	 * Subclasses with remote log endpoints (e.g. UptimeRobot) may override and combine with this.
+	 * Subclasses with remote log endpoints may override and combine with this.
 	 */
 	async fetchProbeHistory(probeId: ProbeId): Promise<StoredIncident[]> {
 		return this.getMemoryProbeHistory(probeId);
@@ -110,16 +115,6 @@ export abstract class BaseMonitoringAdapter implements MonitoringAdapter {
 	// ============================================================================
 	// PROTECTED SHARED HELPERS
 	// ============================================================================
-
-	/**
-	 * Resolves polling interval from the validated adapter config, falling back to `defaultMs`.
-	 */
-	protected resolvePollingInterval(defaultMs: number): number {
-		if (typeof this.config.pollInterval === 'number' && this.config.pollInterval > 0) {
-			return this.config.pollInterval;
-		}
-		return defaultMs;
-	}
 
 	/**
 	 * Tracks DOWN / recovery transitions in memory using Temporal domain primitives.

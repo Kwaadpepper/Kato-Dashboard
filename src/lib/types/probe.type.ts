@@ -7,10 +7,11 @@ import * as z from 'zod';
  */
 export type Criticality = 'critical' | 'high' | 'medium' | 'low';
 
-/** Provider or instance identifier (e.g. "uptimerobot", "uptimekuma", "kuma_prod", "mock") */
+/** Provider or instance identifier (e.g. "kuma_prod", "primary") */
 export type ProbeSource = string;
 
-export type ProbeType = 'uptimerobot' | 'uptimekuma' | 'mock';
+/** Provider type identifier supplied by an AdapterProvider. */
+export type ProbeType = string;
 
 /**
  * The 6 possible operational statuses of a monitored probe.
@@ -20,7 +21,7 @@ export type ProbeStatus = 'up' | 'down' | 'degraded' | 'paused' | 'pending' | 'm
 /** Latest response time in milliseconds */
 export type ProbeResponseTime = number;
 
-/** Unique probe identifier prefixed with source/provider (e.g. "ur:12345", "mock:1") */
+/** Unique probe identifier prefixed with source/provider (e.g. "primary:12345", "kuma_prod:1") */
 export type ProbeId = string & { readonly __brand: unique symbol };
 
 export const probeIdSchema = z.string().regex(/^[^:]+:.+$/).refine((_): _ is ProbeId => true);
@@ -43,6 +44,7 @@ export interface StoredProbe {
 	id: ProbeId;
 	type: ProbeType;
 	source: ProbeSource;
+	sourceInitials?: string;
 	name: string;
 	url: string;
 	status: ProbeStatus;

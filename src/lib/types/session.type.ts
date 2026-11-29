@@ -1,6 +1,6 @@
 import * as z from 'zod';
 
-export type SessionToken = string & { readonly __brand: unique symbol };
+export type SessionToken = string & { readonly __brand: unique symbol } & { type: 'SessionToken' };
 
 export const sessionTokenSchema = z.uuid().refine((_): _ is SessionToken => true);
 

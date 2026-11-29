@@ -3,12 +3,6 @@ import type { ProbeId, ProbeType } from '../../types/probe.type.ts';
 import { AdapterStore, adapterStore } from '../stores/adapter.ts';
 import { DashboardService, dashboardService } from './dashboard.ts';
 
-const LEGACY_PREFIX_TO_TYPE: Readonly<Record<string, ProbeType>> = {
-	ur: 'uptimerobot',
-	uk: 'uptimekuma',
-	mock: 'mock'
-};
-
 /**
  * Domain service managing registered monitoring adapters and resolving
  * which adapter owns a given ProbeId.
@@ -65,7 +59,7 @@ export class AdapterService {
 	 * Strategy:
 	 * 1. Direct prefix match: `<prefix>:<id>` matching a registered adapter name.
 	 * 2. Probe lookup in DashboardService: match `probe.source` by adapter name, then `probe.type`.
-	 * 3. Known default abbreviations (`ur` -> `uptimerobot`, `uk` -> `uptimekuma`, `mock` -> `mock`).
+	 * 3. Dynamic prefix/type lookup: match `adapter.idPrefix === prefix || adapter.type === prefix`.
 	 * 4. Fallback: active adapter.
 	 */
 	public getForProbe(
@@ -91,11 +85,13 @@ export class AdapterService {
 			if (byType) return byType;
 		}
 
-		// 3. Known default abbreviations
-		if (prefix && prefix in LEGACY_PREFIX_TO_TYPE) {
-			const type = LEGACY_PREFIX_TO_TYPE[prefix];
-			const byLegacy = this.store.get(type) ?? this.findByType(type);
-			if (byLegacy) return byLegacy;
+		// 3. Dynamic prefix/type lookup across registered adapters
+		if (prefix) {
+			for (const adapter of this.store.values()) {
+				if (adapter.idPrefix === prefix || adapter.type === prefix) {
+					return adapter;
+				}
+			}
 		}
 
 		// 4. Fallback
