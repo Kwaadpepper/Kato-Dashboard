@@ -2,7 +2,6 @@ import { getAdapterForProbe } from '#lib/server/adapter';
 import { isAuthEnabled, isValidSession, SESSION_COOKIE_NAME } from '#lib/server/auth';
 import { store } from '#lib/server/store';
 import type { NormalizedIncident } from '#lib/types';
-import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 
 /** Memory cache TTL (2 minutes in ms) to preserve API call quotas */
@@ -50,13 +49,13 @@ export const GET: RequestHandler = async ({ params, cookies }) => {
 	if (isAuthEnabled()) {
 		const token = cookies.get(SESSION_COOKIE_NAME);
 		if (!isValidSession(token)) {
-			return json({ error: 'Unauthorized' }, { status: 401 });
+			return Response.json({ error: 'Unauthorized' }, { status: 401 });
 		}
 	}
 
 	const probeId = params.id;
 	if (!probeId) {
-		return json({ error: 'Missing probe ID' }, { status: 400 });
+		return Response.json({ error: 'Missing probe ID' }, { status: 400 });
 	}
 
 	const now = Date.now();
@@ -65,7 +64,7 @@ export const GET: RequestHandler = async ({ params, cookies }) => {
 	const cached = historyCache.get(probeId);
 	if (cached) {
 		if (now - cached.timestamp < CACHE_TTL_MS) {
-			return json({
+			return Response.json({
 				probeId,
 				source: 'cache',
 				incidents: cached.incidents
@@ -107,7 +106,7 @@ export const GET: RequestHandler = async ({ params, cookies }) => {
 	// 4. Cache in memory (bounded + TTL-pruned)
 	setCachedHistory(probeId, incidents, now);
 
-	return json({
+	return Response.json({
 		probeId,
 		source: adapter?.name ?? 'store',
 		incidents

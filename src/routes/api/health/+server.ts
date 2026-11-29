@@ -1,5 +1,4 @@
 import { store } from '#lib/server/store';
-import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 
 /**
@@ -7,7 +6,7 @@ import type { RequestHandler } from './$types';
  */
 export const GET: RequestHandler = () => {
 	const state = store.getState();
-	return json({
+	return Response.json({
 		status: 'ok',
 		probes: state.probes.length,
 		source: state.source,
