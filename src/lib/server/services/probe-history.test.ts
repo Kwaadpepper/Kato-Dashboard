@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { MonitoringAdapter } from '../../types/index.ts';
 import { toIncidentId } from '../../types/incident.type.ts';
-import { toProbeId } from '../../types/probe.type.ts';
+import { toProbeId, toProbeType } from '../../types/probe.type.ts';
 import { HistoryStore } from '../stores/history.ts';
 import { IncidentStore } from '../stores/incident.ts';
 import { ProbeStore } from '../stores/probe.ts';
@@ -42,7 +42,7 @@ describe('ProbeHistoryService', () => {
 		let adapterCalls = 0;
 		const adapter: MonitoringAdapter = {
 			name: 'uptimerobot',
-			type: 'uptimerobot',
+			type: toProbeType('uptimerobot'),
 			initialize: async () => {},
 			fetchProbes: async () => [],
 			fetchIncidents: async () => [],
@@ -101,7 +101,7 @@ describe('ProbeHistoryService', () => {
 
 		const failingAdapter: MonitoringAdapter = {
 			name: 'uptimekuma',
-			type: 'uptimekuma',
+			type: toProbeType('uptimekuma'),
 			initialize: async () => {},
 			fetchProbes: async () => [],
 			fetchIncidents: async () => [],

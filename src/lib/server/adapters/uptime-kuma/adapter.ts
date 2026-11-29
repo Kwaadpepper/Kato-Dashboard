@@ -1,9 +1,10 @@
 import {
 	toProbeId,
+	toProbeResponseTime,
+	toProbeSource,
 	type Criticality,
 	type ProbeId,
 	type ProbeResponseTime,
-	type ProbeSource,
 	type ProbeStatus,
 	type ProbeType,
 	type StoredProbe
@@ -82,9 +83,10 @@ export class UptimeKumaAdapter extends BaseMonitoringAdapter {
 				const probeId = toProbeId(this.idPrefix, key);
 				const status = this.mapStatus(metric.value);
 				const rawRt = responseTimes[key]?.value;
-				const responseTime = (
-					rawRt !== undefined && rawRt !== null && rawRt >= 0 ? rawRt : null
-				) as ProbeResponseTime | null;
+				const responseTime: ProbeResponseTime | null =
+					rawRt !== undefined && rawRt !== null && rawRt >= 0
+						? toProbeResponseTime(rawRt)
+						: null;
 
 				this.trackIncidentState(probeId, metric.name, status, now);
 				if (status === 'down') currentDownIds.add(probeId);
@@ -94,7 +96,7 @@ export class UptimeKumaAdapter extends BaseMonitoringAdapter {
 				newProbesMap.set(probeId, {
 					id: probeId,
 					type: this.type,
-					source: this.name as ProbeSource,
+					source: toProbeSource(this.name),
 					...(useDefaultInitials ? { sourceInitials: this.initials } : {}),
 					name: metric.name,
 					url: metric.url,

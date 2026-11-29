@@ -1,10 +1,10 @@
-import type { ProbeType } from '../../../types/probe.type.ts';
+import { toProbeType, type ProbeType } from '../../../types/probe.type.ts';
 import { isValidHttpUrl, strictIntEnv } from '../../config/schema.ts';
 import type { ConfigIssue, ConfigSource } from '../../config/source.ts';
 import { Err, Ok, type Result } from '../../utils/validation.ts';
 import type { AdapterConfigParseContext } from '../provider.ts';
 
-export const UPTIME_ROBOT_TYPE = 'uptimerobot' as ProbeType;
+export const UPTIME_ROBOT_TYPE: ProbeType = toProbeType('uptimerobot');
 export const UPTIME_ROBOT_DEFAULT_PREFIX = 'ur';
 export const UPTIME_ROBOT_INITIALS = 'UR';
 export const UPTIME_ROBOT_DEFAULT_POLL_INTERVAL = 30_000;

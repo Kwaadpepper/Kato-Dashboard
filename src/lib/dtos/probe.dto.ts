@@ -1,25 +1,20 @@
-import type {
-	Criticality,
-	ProbeResponseTime,
-	ProbeSource,
-	ProbeStatus,
-	UptimePercentage
-} from '../types/probe.type.ts';
+import type { Criticality, ProbeStatus } from '../types/probe.type.ts';
 
 /**
  * Wire DTO for a monitoring probe sent from server to client
  * (SSR hydration, SSE `init` / `update`).
+ * Uses plain JSON primitives so domain Value Object brands stay strictly inside the domain.
  */
 export type ProbeDTO = Readonly<{
 	id: string;
-	source: ProbeSource;
+	source: string;
 	sourceInitials?: string;
 	name: string;
 	url: string;
 	status: ProbeStatus;
-	responseTime: ProbeResponseTime | null;
-	uptime24h: UptimePercentage | null;
-	uptime7d: UptimePercentage | null;
+	responseTime: number | null;
+	uptime24h: number | null;
+	uptime7d: number | null;
 	lastCheck: string;
 	group: string | null;
 	criticality: Criticality;

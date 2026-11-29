@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
 	toProbeId,
+	toProbeType,
 	type ProbeId,
 	type ProbeStatus,
 	type ProbeType,
@@ -21,7 +22,7 @@ const noopLogger: Logger = {
 };
 
 class TestAdapter extends BaseMonitoringAdapter {
-	readonly type: ProbeType = 'mock';
+	readonly type: ProbeType = toProbeType('mock');
 	readonly initials = 'TST';
 
 	constructor(name: string, log: Logger, pollIntervalMs = 45_000) {

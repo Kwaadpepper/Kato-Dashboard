@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { toProbeType } from '../../types/probe.type.ts';
 import { AdapterProviderRegistry, type AdapterProvider } from '../adapters/index.ts';
 import {
 	ConfigValidationError,
@@ -228,7 +229,7 @@ describe('Server Config Loader (Hoplite-style Fail-Fast)', () => {
 		}
 
 		const customProvider: AdapterProvider<CustomPingConfig> = {
-			type: 'custom-ping',
+			type: toProbeType('custom-ping'),
 			isDefault: true,
 			matchesAlias: (alias) => alias.startsWith('ping'),
 			parseConfig: ({ id, source }) => {
@@ -243,7 +244,7 @@ describe('Server Config Loader (Hoplite-style Fail-Fast)', () => {
 			},
 			createAdapter: async (cfg) => ({
 				name: cfg.id,
-				type: 'custom-ping',
+				type: toProbeType('custom-ping'),
 				idPrefix: 'ping',
 				initials: 'PNG',
 				initialize: async () => {},

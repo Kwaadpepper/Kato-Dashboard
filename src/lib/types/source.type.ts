@@ -1,7 +1,8 @@
 import * as z from 'zod';
+import type { Brand } from './brand.type.ts';
 
 /** Active monitoring source identifier (e.g. "kuma_prod", "primary") */
-export type SourceId = string & { readonly __brand: unique symbol } & { type: 'SourceId' };
+export type SourceId = Brand<string, 'SourceId'>;
 
 export const sourceIdSchema = z
 	.string()

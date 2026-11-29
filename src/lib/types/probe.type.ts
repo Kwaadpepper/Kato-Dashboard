@@ -1,5 +1,6 @@
 import type { Temporal } from 'temporal-polyfill';
 import * as z from 'zod';
+import type { Brand } from './brand.type.ts';
 
 /**
  * Operational criticality levels for a probe.
@@ -8,26 +9,44 @@ import * as z from 'zod';
 export type Criticality = 'critical' | 'high' | 'medium' | 'low';
 
 /** Provider or instance identifier (e.g. "kuma_prod", "primary") */
-export type ProbeSource = string;
+export type ProbeSource = Brand<string, 'ProbeSource'>;
+
+export const probeSourceSchema = z
+	.string()
+	.trim()
+	.min(1)
+	.refine((_): _ is ProbeSource => true);
 
 /** Provider type identifier supplied by an AdapterProvider. */
-export type ProbeType = string;
+export type ProbeType = Brand<string, 'ProbeType'>;
+
+export const probeTypeSchema = z
+	.string()
+	.trim()
+	.min(1)
+	.refine((_): _ is ProbeType => true);
 
 /**
  * The 6 possible operational statuses of a monitored probe.
  */
 export type ProbeStatus = 'up' | 'down' | 'degraded' | 'paused' | 'pending' | 'maintenance';
 
-/** Latest response time in milliseconds */
-export type ProbeResponseTime = number;
+/** Latest response time in milliseconds (>= 0) */
+export type ProbeResponseTime = Brand<number, 'ProbeResponseTime'>;
+
+export const probeResponseTimeSchema = z
+	.number()
+	.finite()
+	.min(0)
+	.refine((_): _ is ProbeResponseTime => true);
 
 /** Unique probe identifier prefixed with source/provider (e.g. "primary:12345", "kuma_prod:1") */
-export type ProbeId = string & { readonly __brand: unique symbol };
+export type ProbeId = Brand<string, 'ProbeId'>;
 
 export const probeIdSchema = z.string().regex(/^[^:]+:.+$/).refine((_): _ is ProbeId => true);
 
 /** Unique probe status event identifier */
-export type ProbeEventId = string & { readonly __brand: unique symbol };
+export type ProbeEventId = Brand<string, 'ProbeEventId'>;
 
 export const probeEventIdSchema = z
 	.string()
@@ -35,10 +54,17 @@ export const probeEventIdSchema = z
 	.refine((_): _ is ProbeEventId => true);
 
 /** Calculated uptime percentage (0-100, may include decimals such as 99.95) */
-export type UptimePercentage = number;
+export type UptimePercentage = Brand<number, 'UptimePercentage'>;
+
+export const uptimePercentageSchema = z
+	.number()
+	.finite()
+	.min(0)
+	.max(100)
+	.refine((_): _ is UptimePercentage => true);
 
 /**
- * Domain probe model stored in ProbeStore using branded ProbeId and Temporal.Instant.
+ * Domain probe model stored in ProbeStore using branded Value Objects and Temporal.Instant.
  */
 export interface StoredProbe {
 	id: ProbeId;
@@ -67,6 +93,26 @@ export interface ProbeStatusEvent {
 	resolvedAt?: string | null;
 	duration?: number | null;
 	cause?: string;
+}
+
+/** Validates and brands a provider/instance source name as ProbeSource. */
+export function toProbeSource(value: string): ProbeSource {
+	return probeSourceSchema.parse(value);
+}
+
+/** Validates and brands a provider type identifier as ProbeType. */
+export function toProbeType(value: string): ProbeType {
+	return probeTypeSchema.parse(value);
+}
+
+/** Validates and brands a non-negative response time in ms as ProbeResponseTime. */
+export function toProbeResponseTime(value: number): ProbeResponseTime {
+	return probeResponseTimeSchema.parse(value);
+}
+
+/** Validates and brands a 0..100 uptime percentage as UptimePercentage. */
+export function toUptimePercentage(value: number): UptimePercentage {
+	return uptimePercentageSchema.parse(value);
 }
 
 /** Generates a namespaced ProbeId from a source prefix and provider monitor ID. */

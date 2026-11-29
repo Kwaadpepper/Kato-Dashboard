@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import type { MonitoringAdapter } from '../../types/index.ts';
 import type { StoredIncident } from '../../types/incident.type.ts';
-import type { StoredProbe } from '../../types/probe.type.ts';
+import { toProbeType, type StoredProbe } from '../../types/probe.type.ts';
 import { EnvConfigSource } from '../config/source.ts';
 import { ConsoleLogger } from '../services/logger.ts';
 import { Err, Ok } from '../utils/validation.ts';
@@ -17,7 +17,7 @@ interface DummyHttpConfig {
 
 class DummyHttpAdapter implements MonitoringAdapter {
 	readonly name: string;
-	readonly type = 'custom-http';
+	readonly type = toProbeType('custom-http');
 	readonly idPrefix = 'ch';
 	readonly initials = 'CH';
 	readonly endpoint: string;
@@ -43,7 +43,7 @@ class DummyHttpAdapter implements MonitoringAdapter {
 
 function createDummyProvider(options?: { isDefault?: boolean }): AdapterProvider<DummyHttpConfig> {
 	return {
-		type: 'custom-http',
+		type: toProbeType('custom-http'),
 		defaultPrefix: 'ch',
 		isDefault: options?.isDefault ?? false,
 		matchesAlias(alias: string): boolean {
@@ -83,8 +83,8 @@ describe('AdapterProviderRegistry', () => {
 
 		registry.register(custom);
 
-		assert.equal(registry.get('custom-http'), custom);
-		assert.equal(registry.get('non-existent'), undefined);
+		assert.equal(registry.get(toProbeType('custom-http')), custom);
+		assert.equal(registry.get(toProbeType('non-existent')), undefined);
 		assert.deepEqual(registry.getSupportedTypes(), ['custom-http']);
 		assert.equal(registry.getAll().length, 1);
 
@@ -115,7 +115,7 @@ describe('AdapterProviderRegistry', () => {
 		const adapter = await registry.createAdapter(
 			{
 				id: 'http_eu',
-				type: 'custom-http',
+				type: toProbeType('custom-http'),
 				config: {
 					id: 'http_eu',
 					endpoint: 'https://eu.example.com',
@@ -133,7 +133,7 @@ describe('AdapterProviderRegistry', () => {
 		await assert.rejects(
 			() =>
 				registry.createAdapter(
-					{ id: 'bad', type: 'missing-provider', config: {} },
+					{ id: 'bad', type: toProbeType('missing-provider'), config: {} },
 					logger
 				),
 			/Unknown adapter provider type "missing-provider"/

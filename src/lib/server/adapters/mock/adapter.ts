@@ -7,6 +7,9 @@ import {
 } from '../../../types/incident.type.ts';
 import {
 	toProbeId,
+	toProbeResponseTime,
+	toProbeSource,
+	toUptimePercentage,
 	type Criticality,
 	type ProbeId,
 	type ProbeResponseTime,
@@ -281,18 +284,18 @@ export class MockAdapter implements MonitoringAdapter {
 
 	private resolveSource(index: number): ProbeSource {
 		if (this.name !== 'mock') {
-			return this.name as ProbeSource;
+			return toProbeSource(this.name);
 		}
-		return DEMO_SOURCES[(index - 1) % DEMO_SOURCES.length] as ProbeSource;
+		return toProbeSource(DEMO_SOURCES[(index - 1) % DEMO_SOURCES.length]);
 	}
 
 	private resolveInitialStatus(index: number): ProbeStatus {
 		const mod = index % 50;
-		if (mod === 12) return 'down' as ProbeStatus;
-		if (mod === 3 || mod === 28) return 'degraded' as ProbeStatus;
-		if (mod === 8 || mod === 44) return 'paused' as ProbeStatus;
-		if (mod === 23) return 'pending' as ProbeStatus;
-		return 'up' as ProbeStatus;
+		if (mod === 12) return 'down';
+		if (mod === 3 || mod === 28) return 'degraded';
+		if (mod === 8 || mod === 44) return 'paused';
+		if (mod === 23) return 'pending';
+		return 'up';
 	}
 
 	private computeResponseTime(status: ProbeStatus): ProbeResponseTime | null {
@@ -300,16 +303,16 @@ export class MockAdapter implements MonitoringAdapter {
 			return null;
 		}
 		if (status === 'degraded') {
-			return Math.floor(350 + Math.random() * 150) as ProbeResponseTime;
+			return toProbeResponseTime(Math.floor(350 + Math.random() * 150));
 		}
-		return Math.floor(50 + Math.random() * 200) as ProbeResponseTime;
+		return toProbeResponseTime(Math.floor(50 + Math.random() * 200));
 	}
 
 	private computeUptime(status: ProbeStatus, seedOffset: number): UptimePercentage {
 		const base = status === 'down' ? 96.2 : status === 'degraded' ? 97.8 : 99.4;
 		const variance = ((seedOffset % 17) / 17) * 0.6;
 		const finalValue = Math.min(100, Math.max(95, base + variance));
-		return (Math.round(finalValue * 100) / 100) as UptimePercentage;
+		return toUptimePercentage(Math.round(finalValue * 100) / 100);
 	}
 
 	private simulateLiveCycle(): void {
@@ -354,7 +357,7 @@ export class MockAdapter implements MonitoringAdapter {
 				if (probe.responseTime !== null) {
 					const delta = (Math.random() - 0.5) * 30;
 					const updated = Math.round(probe.responseTime + delta);
-					probe.responseTime = Math.min(500, Math.max(50, updated)) as ProbeResponseTime;
+					probe.responseTime = toProbeResponseTime(Math.min(500, Math.max(50, updated)));
 				}
 			}
 		}

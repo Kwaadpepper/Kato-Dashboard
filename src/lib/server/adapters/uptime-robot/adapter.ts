@@ -1,8 +1,8 @@
 import { toIncidentId, type StoredIncident } from '../../../types/incident.type.ts';
 import {
 	toProbeId,
+	toProbeSource,
 	type ProbeId,
-	type ProbeSource,
 	type ProbeStatus,
 	type StoredProbe
 } from '../../../types/probe.type.ts';
@@ -129,7 +129,7 @@ export class UptimeRobotAdapter extends BaseMonitoringAdapter {
 				newProbesMap.set(probeId, {
 					id: probeId,
 					type: this.type,
-					source: this.name as ProbeSource,
+					source: toProbeSource(this.name),
 					...(useDefaultInitials ? { sourceInitials: this.initials } : {}),
 					name,
 					url: m.url || '',

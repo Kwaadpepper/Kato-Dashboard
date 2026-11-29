@@ -13,6 +13,7 @@ import type { ProbeDTO } from '../dtos/probe.dto.ts';
 import type { StoredIncident } from './incident.type.ts';
 import type { ProbeId, ProbeType, StoredProbe } from './probe.type.ts';
 
+export type { Brand } from './brand.type.ts';
 export type {
 	ClientDefaultsConfig,
 	ResolvedAdapterEntry,

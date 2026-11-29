@@ -1,6 +1,7 @@
 import * as z from 'zod';
+import type { Brand } from './brand.type.ts';
 
-export type SessionToken = string & { readonly __brand: unique symbol } & { type: 'SessionToken' };
+export type SessionToken = Brand<string, 'SessionToken'>;
 
 export const sessionTokenSchema = z.uuid().refine((_): _ is SessionToken => true);
 

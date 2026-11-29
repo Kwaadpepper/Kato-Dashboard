@@ -1,15 +1,22 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import type { MonitoringAdapter } from '../../types/index.ts';
-import { toProbeId, type ProbeType, type StoredProbe } from '../../types/probe.type.ts';
+import {
+	toProbeId,
+	toProbeResponseTime,
+	toProbeSource,
+	toProbeType,
+	toUptimePercentage,
+	type StoredProbe
+} from '../../types/probe.type.ts';
 import { AdapterStore } from '../stores/adapter.ts';
 import { Temporal } from '../utils/temporal.ts';
 import { AdapterService } from './adapter.ts';
 
-function createDummyAdapter(name: string, type: ProbeType, idPrefix?: string): MonitoringAdapter {
+function createDummyAdapter(name: string, type: string, idPrefix?: string): MonitoringAdapter {
 	return {
 		name,
-		type,
+		type: toProbeType(type),
 		idPrefix,
 		initialize: async () => {},
 		fetchProbes: async () => [],
@@ -68,14 +75,14 @@ describe('AdapterService & AdapterStore', () => {
 		const probeId = toProbeId('custom', 'probe-1');
 		const fakeProbe: StoredProbe = {
 			id: probeId,
-			type: 'uptimekuma',
-			source: 'kuma_prod',
+			type: toProbeType('uptimekuma'),
+			source: toProbeSource('kuma_prod'),
 			name: 'Test Probe',
 			url: 'https://test.lan',
 			status: 'up',
-			responseTime: 50,
-			uptime24h: 100,
-			uptime7d: 100,
+			responseTime: toProbeResponseTime(50),
+			uptime24h: toUptimePercentage(100),
+			uptime7d: toUptimePercentage(100),
 			lastCheck: Temporal.Now.instant(),
 			group: null,
 			criticality: 'medium'
@@ -98,14 +105,14 @@ describe('AdapterService & AdapterStore', () => {
 		const probeId = toProbeId('custom', 'probe-2');
 		const fakeProbe: StoredProbe = {
 			id: probeId,
-			type: 'uptimerobot',
-			source: 'unregistered_alias',
+			type: toProbeType('uptimerobot'),
+			source: toProbeSource('unregistered_alias'),
 			name: 'Aliased Probe',
 			url: 'https://aliased.example.com',
 			status: 'up',
-			responseTime: 25,
-			uptime24h: 100,
-			uptime7d: 100,
+			responseTime: toProbeResponseTime(25),
+			uptime24h: toUptimePercentage(100),
+			uptime7d: toUptimePercentage(100),
 			lastCheck: Temporal.Now.instant(),
 			group: null,
 			criticality: 'medium'
@@ -153,14 +160,14 @@ describe('AdapterService & AdapterStore', () => {
 		const probeId = toProbeId('mock', 3);
 		const demoProbe: StoredProbe = {
 			id: probeId,
-			type: 'mock',
-			source: 'uptimerobot',
+			type: toProbeType('mock'),
+			source: toProbeSource('uptimerobot'),
 			name: 'Billing & Subscriptions',
 			url: 'https://billing.kato.internal',
 			status: 'degraded',
-			responseTime: 390,
-			uptime24h: 97.9,
-			uptime7d: 98.4,
+			responseTime: toProbeResponseTime(390),
+			uptime24h: toUptimePercentage(97.9),
+			uptime7d: toUptimePercentage(98.4),
 			lastCheck: Temporal.Now.instant(),
 			group: 'APIs',
 			criticality: 'critical'

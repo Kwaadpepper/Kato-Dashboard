@@ -1,10 +1,10 @@
-import type { ProbeType } from '../../../types/probe.type.ts';
+import { toProbeType, type ProbeType } from '../../../types/probe.type.ts';
 import { strictIntEnv } from '../../config/schema.ts';
 import type { ConfigIssue } from '../../config/source.ts';
 import { Err, Ok, type Result } from '../../utils/validation.ts';
 import type { AdapterConfigParseContext } from '../provider.ts';
 
-export const MOCK_TYPE: ProbeType = 'mock' as ProbeType;
+export const MOCK_TYPE: ProbeType = toProbeType('mock');
 export const MOCK_DEFAULT_PREFIX = 'mock';
 export const MOCK_INITIALS = 'MOCK';
 export const MOCK_DEFAULT_COUNT = 50;

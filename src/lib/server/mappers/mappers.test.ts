@@ -6,7 +6,13 @@ import type {
 	DashboardStreamEvent
 } from '../../types/dashboard.type.ts';
 import { toIncidentId, type StoredIncident } from '../../types/incident.type.ts';
-import { toProbeId, type StoredProbe } from '../../types/probe.type.ts';
+import {
+	toProbeId,
+	toProbeSource,
+	toProbeType,
+	toUptimePercentage,
+	type StoredProbe
+} from '../../types/probe.type.ts';
 import { toSourceId } from '../../types/source.type.ts';
 import { DEFAULT_CLIENT_SETTINGS } from '../config/index.ts';
 import { Temporal } from '../utils/temporal.ts';
@@ -30,14 +36,14 @@ describe('Server Domain -> DTO mappers', () => {
 		const downSince = Temporal.Instant.from('2026-11-29T09:58:00Z');
 		const stored: StoredProbe = {
 			id: toProbeId('uk', 1),
-			type: 'uptimekuma',
-			source: 'uptimekuma',
+			type: toProbeType('uptimekuma'),
+			source: toProbeSource('uptimekuma'),
 			name: 'DB Primary',
 			url: 'db.internal:5432',
 			status: 'down',
 			responseTime: null,
-			uptime24h: 99.95,
-			uptime7d: 99.98,
+			uptime24h: toUptimePercentage(99.95),
+			uptime7d: toUptimePercentage(99.98),
 			lastCheck,
 			group: 'Infra',
 			criticality: 'critical',
@@ -99,14 +105,14 @@ describe('Server Domain -> DTO mappers', () => {
 		const probeId = toProbeId('ur', 42);
 		const storedProbe: StoredProbe = {
 			id: probeId,
-			type: 'uptimerobot',
-			source: 'uptimerobot',
+			type: toProbeType('uptimerobot'),
+			source: toProbeSource('uptimerobot'),
 			name: 'Gateway',
 			url: 'https://gw.example.com',
 			status: 'down',
 			responseTime: null,
-			uptime24h: 99,
-			uptime7d: 99.5,
+			uptime24h: toUptimePercentage(99),
+			uptime7d: toUptimePercentage(99.5),
 			lastCheck: now,
 			group: 'Core',
 			criticality: 'critical',

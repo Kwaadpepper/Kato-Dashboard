@@ -1,5 +1,5 @@
 import type { MonitoringAdapter, ResolvedAdapterEntry } from '../../types/index.ts';
-import type { ProbeType } from '../../types/probe.type.ts';
+import { probeTypeSchema, type ProbeType } from '../../types/probe.type.ts';
 import { EnvConfigSource, type ConfigSource } from '../config/source.ts';
 import type { Logger } from '../services/logger.ts';
 import type { AdapterProvider } from './provider.ts';
@@ -57,7 +57,8 @@ export class AdapterProviderRegistry {
 				return provider;
 			}
 		}
-		return this.providers.get(alias);
+		const parsed = probeTypeSchema.safeParse(alias);
+		return parsed.success ? this.providers.get(parsed.data) : undefined;
 	}
 
 	/**

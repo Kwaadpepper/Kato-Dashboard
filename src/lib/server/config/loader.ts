@@ -1,4 +1,5 @@
 import type { ResolvedAdapterEntry, ServerConfig } from '../../types/config.type.ts';
+import { toProbeType } from '../../types/probe.type.ts';
 import {
 	adapterProviderRegistry,
 	type AdapterProvider,
@@ -86,7 +87,7 @@ function parseAdapters(
 
 			let provider: AdapterProvider | undefined;
 			if (rawType) {
-				provider = registry.get(rawType);
+				provider = registry.get(toProbeType(rawType));
 				if (!provider) {
 					issues.push({
 						key: scoped.resolveKey('TYPE'),
@@ -152,7 +153,7 @@ function parseAdapters(
 			.filter(Boolean);
 
 		for (const token of tokens) {
-			const provider = registry.get(token.toLowerCase());
+			const provider = registry.get(toProbeType(token.toLowerCase()));
 			if (!provider) {
 				issues.push({
 					key: source.resolveKey(explicitKey),

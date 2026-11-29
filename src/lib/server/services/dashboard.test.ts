@@ -1,20 +1,27 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { incidentIdSchema } from '../../types/incident.type.ts';
-import { toProbeId, type StoredProbe } from '../../types/probe.type.ts';
+import {
+	toProbeId,
+	toProbeResponseTime,
+	toProbeSource,
+	toProbeType,
+	toUptimePercentage,
+	type StoredProbe
+} from '../../types/probe.type.ts';
 import { Temporal } from '../utils/temporal.ts';
 import { dashboardService as store } from './dashboard.ts';
 
 function makeProbe(overrides: Partial<StoredProbe> & { id: StoredProbe['id'] }): StoredProbe {
 	return {
-		type: 'mock',
-		source: 'test',
+		type: toProbeType('mock'),
+		source: toProbeSource('test'),
 		name: 'Probe',
 		url: 'https://test.kato.io',
 		status: 'up',
-		responseTime: 50,
-		uptime24h: 100,
-		uptime7d: 100,
+		responseTime: toProbeResponseTime(50),
+		uptime24h: toUptimePercentage(100),
+		uptime7d: toUptimePercentage(100),
 		lastCheck: Temporal.Now.instant(),
 		group: 'APIs',
 		criticality: 'medium',
@@ -81,8 +88,8 @@ describe('DashboardService lifecycle and domain behavior', () => {
 			url: 'https://test2.kato.io',
 			status: 'down',
 			responseTime: null,
-			uptime24h: 90,
-			uptime7d: 90,
+			uptime24h: toUptimePercentage(90),
+			uptime7d: toUptimePercentage(90),
 			criticality: 'high'
 		});
 
@@ -101,9 +108,9 @@ describe('DashboardService lifecycle and domain behavior', () => {
 			id: toProbeId('kuma_prod', 1),
 			name: 'Prod API',
 			url: 'https://api.prod.lan',
-			responseTime: 45,
+			responseTime: toProbeResponseTime(45),
 			criticality: 'critical',
-			source: 'kuma_prod'
+			source: toProbeSource('kuma_prod')
 		});
 
 		const probeB = makeProbe({
@@ -112,11 +119,11 @@ describe('DashboardService lifecycle and domain behavior', () => {
 			url: 'https://lab.internal',
 			status: 'down',
 			responseTime: null,
-			uptime24h: 98,
-			uptime7d: 99,
+			uptime24h: toUptimePercentage(98),
+			uptime7d: toUptimePercentage(99),
 			criticality: 'low',
 			group: 'Infrastructure',
-			source: 'kuma_lan'
+			source: toProbeSource('kuma_lan')
 		});
 
 		store.updateProbes([probeA], 'kuma_prod');
@@ -148,21 +155,21 @@ describe('DashboardService lifecycle and domain behavior', () => {
 			status: 'down',
 			responseTime: null,
 			group: null,
-			source: 'UptimeKuma'
+			source: toProbeSource('UptimeKuma')
 		});
 		const probe2 = makeProbe({
 			id: toProbeId('uk', 2),
 			name: 'Monitor 2',
 			url: 'https://m2.example.com',
 			group: null,
-			source: 'UptimeKuma'
+			source: toProbeSource('UptimeKuma')
 		});
 		const probeOtherSource = makeProbe({
 			id: toProbeId('ur', 1),
 			name: 'Robot Monitor',
 			url: 'https://r1.example.com',
 			group: null,
-			source: 'UptimeRobot'
+			source: toProbeSource('UptimeRobot')
 		});
 
 		store.updateProbes([probe1, probe2], 'UptimeKuma');
@@ -193,9 +200,9 @@ describe('DashboardService lifecycle and domain behavior', () => {
 			name: 'Checkout API',
 			url: 'https://checkout.example.com',
 			status: 'degraded',
-			responseTime: 900,
-			uptime24h: 99,
-			uptime7d: 99,
+			responseTime: toProbeResponseTime(900),
+			uptime24h: toUptimePercentage(99),
+			uptime7d: toUptimePercentage(99),
 			criticality: 'critical',
 			group: 'Core'
 		});
@@ -240,11 +247,11 @@ describe('DashboardService lifecycle and domain behavior', () => {
 					url: 'db.internal:5432',
 					status: 'down',
 					responseTime: null,
-					uptime24h: 95,
-					uptime7d: 99,
+					uptime24h: toUptimePercentage(95),
+					uptime7d: toUptimePercentage(99),
 					criticality: 'high',
 					group: null,
-					source: 'uptimekuma'
+					source: toProbeSource('uptimekuma')
 				})
 			],
 			'uptimekuma'

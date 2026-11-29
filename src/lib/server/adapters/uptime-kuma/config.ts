@@ -1,10 +1,10 @@
-import type { ProbeType } from '../../../types/probe.type.ts';
+import { toProbeType, type ProbeType } from '../../../types/probe.type.ts';
 import { isValidHttpUrl, strictIntEnv } from '../../config/schema.ts';
 import type { ConfigIssue, ConfigSource } from '../../config/source.ts';
 import { Err, Ok, type Result } from '../../utils/validation.ts';
 import type { AdapterConfigParseContext } from '../provider.ts';
 
-export const UPTIME_KUMA_TYPE = 'uptimekuma' as ProbeType;
+export const UPTIME_KUMA_TYPE: ProbeType = toProbeType('uptimekuma');
 export const UPTIME_KUMA_DEFAULT_PREFIX = 'uk';
 export const UPTIME_KUMA_INITIALS = 'UK';
 export const UPTIME_KUMA_DEFAULT_POLL_INTERVAL = 60_000;

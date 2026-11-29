@@ -1,11 +1,12 @@
 import type { Temporal } from 'temporal-polyfill';
 import * as z from 'zod';
+import type { Brand } from './brand.type.ts';
 import type { ProbeId } from './probe.type.ts';
 
 export type IncidentType = 'down' | 'degraded';
 
 /** Unique incident identifier (e.g. "inc:ur:7849102:1726738800") */
-export type IncidentId = string & { readonly __brand: unique symbol };
+export type IncidentId = Brand<string, 'IncidentId'>;
 
 export const incidentIdSchema = z
 	.string()
