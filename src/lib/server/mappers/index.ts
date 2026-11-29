@@ -1,7 +1,8 @@
 export {
 	toDashboardDeltaDTO,
 	toDashboardStateDTO,
-	toHeartbeatDTO
+	toHeartbeatDTO,
+	toSSEEventDTO
 } from './dashboard.mapper.ts';
 export {
 	toIncidentDTO,

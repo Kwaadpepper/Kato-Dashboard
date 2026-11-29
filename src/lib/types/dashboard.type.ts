@@ -25,3 +25,11 @@ export interface DashboardDomainDelta {
 	resolvedIncidentIds: IncidentId[];
 	timestamp: Temporal.Instant;
 }
+
+/**
+ * Pure domain stream event emitted by EventStreamService to subscribers.
+ */
+export type DashboardStreamEvent =
+	| { type: 'init'; data: DashboardSnapshot }
+	| { type: 'update'; data: DashboardDomainDelta }
+	| { type: 'heartbeat'; data: Temporal.Instant };

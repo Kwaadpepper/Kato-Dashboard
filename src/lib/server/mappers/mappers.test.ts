@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { DashboardDomainDelta, DashboardSnapshot } from '../../types/dashboard.type.ts';
+import type {
+	DashboardDomainDelta,
+	DashboardSnapshot,
+	DashboardStreamEvent
+} from '../../types/dashboard.type.ts';
 import { toIncidentId, type StoredIncident } from '../../types/incident.type.ts';
 import { toProbeId, type StoredProbe } from '../../types/probe.type.ts';
 import { toSourceId } from '../../types/source.type.ts';
@@ -15,7 +19,8 @@ import {
 	toIncidentDTO,
 	toLoginActionErrorDTO,
 	toProbeDTO,
-	toProbeHistoryResponseDTO
+	toProbeHistoryResponseDTO,
+	toSSEEventDTO
 } from './index.ts';
 
 describe('Server Domain -> DTO mappers', () => {
@@ -186,6 +191,41 @@ describe('Server Domain -> DTO mappers', () => {
 		assert.deepEqual(toLoginActionErrorDTO({ password: 'Password is required' }), {
 			error: true,
 			errors: { password: 'Password is required' }
+		});
+	});
+
+	it('maps DashboardStreamEvent into SSEEventDTO for init, update, and heartbeat', () => {
+		const now = Temporal.Instant.from('2026-11-29T12:00:00Z');
+		const snapshot: DashboardSnapshot = {
+			probes: [],
+			incidents: [],
+			sources: [{ id: toSourceId('mock'), name: 'mock' }],
+			lastUpdate: now,
+			defaultSettings: FALLBACK_SETTINGS
+		};
+		const delta: DashboardDomainDelta = {
+			changed: [],
+			removedProbeIds: [toProbeId('mock', 1)],
+			newIncidents: [],
+			resolvedIncidentIds: [],
+			timestamp: now
+		};
+
+		const initEvent: DashboardStreamEvent = { type: 'init', data: snapshot };
+		const updateEvent: DashboardStreamEvent = { type: 'update', data: delta };
+		const heartbeatEvent: DashboardStreamEvent = { type: 'heartbeat', data: now };
+
+		assert.deepEqual(toSSEEventDTO(initEvent), {
+			type: 'init',
+			data: toDashboardStateDTO(snapshot)
+		});
+		assert.deepEqual(toSSEEventDTO(updateEvent), {
+			type: 'update',
+			data: toDashboardDeltaDTO(delta)
+		});
+		assert.deepEqual(toSSEEventDTO(heartbeatEvent), {
+			type: 'heartbeat',
+			data: toHeartbeatDTO(now)
 		});
 	});
 });

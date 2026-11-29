@@ -1,9 +1,14 @@
 import type {
 	DashboardDeltaDTO,
 	DashboardStateDTO,
-	HeartbeatDTO
+	HeartbeatDTO,
+	SSEEventDTO
 } from '../../dtos/dashboard.dto.ts';
-import type { DashboardDomainDelta, DashboardSnapshot } from '../../types/dashboard.type.ts';
+import type {
+	DashboardDomainDelta,
+	DashboardSnapshot,
+	DashboardStreamEvent
+} from '../../types/dashboard.type.ts';
 import { Temporal } from '../utils/temporal.ts';
 import { toIncidentDTO } from './incident.mapper.ts';
 import { toProbeDTO } from './probe.mapper.ts';
@@ -36,4 +41,16 @@ export function toHeartbeatDTO(now: Temporal.Instant = Temporal.Now.instant()): 
 	return {
 		timestamp: now.toString()
 	};
+}
+
+/** Maps a pure domain DashboardStreamEvent into a wire SSEEventDTO. */
+export function toSSEEventDTO(event: DashboardStreamEvent): SSEEventDTO {
+	switch (event.type) {
+		case 'init':
+			return { type: 'init', data: toDashboardStateDTO(event.data) };
+		case 'update':
+			return { type: 'update', data: toDashboardDeltaDTO(event.data) };
+		case 'heartbeat':
+			return { type: 'heartbeat', data: toHeartbeatDTO(event.data) };
+	}
 }

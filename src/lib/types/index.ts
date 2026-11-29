@@ -15,7 +15,8 @@ import type { ProbeId, ProbeType, StoredProbe } from './probe.type.ts';
 
 export type {
 	DashboardDomainDelta,
-	DashboardSnapshot
+	DashboardSnapshot,
+	DashboardStreamEvent
 } from './dashboard.type.ts';
 export type {
 	IncidentId,
