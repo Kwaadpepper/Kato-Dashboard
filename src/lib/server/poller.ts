@@ -1,5 +1,4 @@
 import type { MonitoringAdapter } from '#lib/types';
-import { toStoredIncident, toStoredProbe } from './mappers/index.ts';
 import type { DashboardService } from './services/dashboard';
 import { Temporal } from './utils/temporal.ts';
 
@@ -39,16 +38,14 @@ export function startPolling(adapter: MonitoringAdapter, dashboard: DashboardSer
 
 		isPolling = true;
 		try {
-			const rawProbes = await adapter.fetchProbes();
-			const now = Temporal.Now.instant();
-			const storedProbes = rawProbes.map((p) => toStoredProbe(p, now));
-			const delta = dashboard.updateProbes(storedProbes, adapter.name);
+			const probes = await adapter.fetchProbes();
+			const delta = dashboard.updateProbes(probes, adapter.name);
 			const changes = delta
 				? delta.changed.length + delta.newIncidents.length + delta.resolvedIncidentIds.length
 				: 0;
 
 			console.log(
-				`[Poller] Polled ${rawProbes.length} probes, ${changes} changes - adapter: ${adapter.name}`
+				`[Poller] Polled ${probes.length} probes, ${changes} changes - adapter: ${adapter.name}`
 			);
 		} catch (err) {
 			// Non-blocking: log error and preserve state
@@ -58,15 +55,13 @@ export function startPolling(adapter: MonitoringAdapter, dashboard: DashboardSer
 		}
 	}
 
-	// Load initial 24h incidents before the first poll to avoid duplicating active incidents
+	// Load initial 24h domain incidents before the first poll to avoid duplicating active incidents
 	void (async () => {
 		try {
-			const initialIncidents = await adapter.fetchIncidents(
-				new Date(Date.now() - 24 * 60 * 60 * 1000)
-			);
+			const since = Temporal.Instant.fromEpochMilliseconds(Date.now() - 24 * 60 * 60 * 1000);
+			const initialIncidents = await adapter.fetchIncidents(since);
 			if (initialIncidents && initialIncidents.length > 0) {
-				const now = Temporal.Now.instant();
-				dashboard.loadInitialIncidents(initialIncidents.map((inc) => toStoredIncident(inc, now)));
+				dashboard.loadInitialIncidents(initialIncidents);
 				console.log(
 					`[Poller] Loaded ${initialIncidents.length} initial incident(s) - adapter: ${adapter.name}`
 				);

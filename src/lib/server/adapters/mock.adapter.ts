@@ -1,15 +1,19 @@
-import type {
-    AdapterConfig,
-    Criticality,
-    MonitoringAdapter,
-    NormalizedIncident,
-    NormalizedProbe,
-    ProbeStatus
-} from '#lib/types';
+import type { AdapterConfig, MonitoringAdapter } from '../../types/index.ts';
+import {
+	toIncidentId,
+	type IncidentId,
+	type StoredIncident
+} from '../../types/incident.type.ts';
+import {
+	toProbeId,
+	type Criticality,
+	type ProbeId,
+	type ProbeStatus,
+	type ProbeType,
+	type StoredProbe
+} from '../../types/probe.type.ts';
+import { Temporal } from '../utils/temporal.ts';
 
-/**
- * Service blueprints to generate realistic names and configurations.
- */
 interface ServiceBlueprint {
 	name: string;
 	group: string;
@@ -64,25 +68,22 @@ const DEMO_SOURCES = ['kuma-prod', 'kuma-lan', 'uptimerobot'] as const;
 
 /**
  * Mock monitoring adapter for development and visual validation.
- * Produces a configurable set of realistic probes with controlled dynamic transitions.
+ * Produces pure domain StoredProbe and StoredIncident models directly.
  */
 export class MockAdapter implements MonitoringAdapter {
 	readonly name: string;
-	readonly type = 'mock';
+	readonly type: ProbeType = 'mock';
 
 	private config: AdapterConfig = {};
 	private probeCount = 50;
-	private probes: Map<string, NormalizedProbe> = new Map();
-	private incidents: Map<string, NormalizedIncident> = new Map();
+	private probes: Map<ProbeId, StoredProbe> = new Map();
+	private incidents: Map<IncidentId, StoredIncident> = new Map();
 	private initialized = false;
 
 	constructor(name = 'mock') {
 		this.name = name;
 	}
 
-	/**
-	 * Initializes adapter with provided configuration.
-	 */
 	initialize(config: AdapterConfig): Promise<void> {
 		this.config = config;
 
@@ -103,12 +104,7 @@ export class MockAdapter implements MonitoringAdapter {
 		return Promise.resolve();
 	}
 
-	/**
-	 * Fetches all monitored probes.
-	 * Probes hold their state with a ~5% transition probability per poll
-	 * to simulate realistic activity.
-	 */
-	async fetchProbes(): Promise<NormalizedProbe[]> {
+	async fetchProbes(): Promise<StoredProbe[]> {
 		if (!this.initialized) {
 			this.generateInitialData();
 			this.initialized = true;
@@ -119,45 +115,36 @@ export class MockAdapter implements MonitoringAdapter {
 		return Array.from(this.probes.values());
 	}
 
-	/**
-	 * Fetches recorded incidents since the specified timestamp.
-	 * Returns active incidents and those resolved in the timeframe.
-	 */
-	async fetchIncidents(since: Date): Promise<NormalizedIncident[]> {
-		const sinceTime = since.getTime();
-		const list: NormalizedIncident[] = [];
+	async fetchIncidents(since: Temporal.Instant): Promise<StoredIncident[]> {
+		const sinceMs = since.epochMilliseconds;
+		const list: StoredIncident[] = [];
 
 		for (const incident of this.incidents.values()) {
-			const startedTime = new Date(incident.startedAt).getTime();
-			// Always include open active incidents
+			const startedMs = incident.startedAt.epochMilliseconds;
 			if (incident.resolvedAt === null) {
 				list.push({ ...incident });
 				continue;
 			}
 
-			const resolvedTime = new Date(incident.resolvedAt).getTime();
-			if (startedTime >= sinceTime || resolvedTime >= sinceTime) {
+			const resolvedMs = incident.resolvedAt.epochMilliseconds;
+			if (startedMs >= sinceMs || resolvedMs >= sinceMs) {
 				list.push({ ...incident });
 			}
 		}
 
-		// Reverse chronological order (most recent first)
-		return list.sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime());
+		return list.sort((a, b) => b.startedAt.epochMilliseconds - a.startedAt.epochMilliseconds);
 	}
 
-	/**
-	 * Fetches recent incident history for a specific probe.
-	 */
-	async fetchProbeHistory(probeId: string): Promise<NormalizedIncident[]> {
-		const past24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
+	async fetchProbeHistory(probeId: ProbeId): Promise<StoredIncident[]> {
+		const past24h = Temporal.Instant.fromEpochMilliseconds(Date.now() - 24 * 60 * 60 * 1000);
 		const incidents = await this.fetchIncidents(past24h);
 		return incidents.filter((i) => i.probeId === probeId);
 	}
 
-	/**
-	 * Recommended polling interval (5 seconds for dev).
-	 */
 	getPollingInterval(): number {
+		if (typeof this.config.pollInterval === 'number' && this.config.pollInterval > 0) {
+			return this.config.pollInterval;
+		}
 		return 5000;
 	}
 
@@ -165,14 +152,12 @@ export class MockAdapter implements MonitoringAdapter {
 	// PRIVATE GENERATION & SIMULATION METHODS
 	// ============================================================================
 
-	/**
-	 * Generates initial probe state and some historical incidents.
-	 */
 	private generateInitialData(): void {
-		const now = Date.now();
+		const now = Temporal.Now.instant();
+		const nowMs = now.epochMilliseconds;
 
 		for (let i = 1; i <= this.probeCount; i++) {
-			const id = `${this.name}:${i}`;
+			const id = toProbeId(this.name, i);
 			const blueprint = this.resolveBlueprint(i);
 			const status = this.resolveInitialStatus(i);
 			const responseTime = this.computeResponseTime(status);
@@ -180,8 +165,9 @@ export class MockAdapter implements MonitoringAdapter {
 			const uptime7d = this.computeUptime(status, i * 13);
 			const source = this.resolveSource(i);
 
-			const probe: NormalizedProbe = {
+			const probe: StoredProbe = {
 				id,
+				type: this.type,
 				source,
 				name: blueprint.name,
 				url: blueprint.url,
@@ -189,86 +175,85 @@ export class MockAdapter implements MonitoringAdapter {
 				responseTime,
 				uptime24h,
 				uptime7d,
-				lastCheck: new Date(now).toISOString(),
+				lastCheck: now,
 				group: blueprint.group,
 				criticality: blueprint.criticality
 			};
 
 			this.probes.set(id, probe);
 
-			// Create active incident for probes starting DOWN
 			if (status === 'down') {
-				const incidentId = `inc:${id}:${now - 600000}`;
+				const startedAt = Temporal.Instant.fromEpochMilliseconds(nowMs - 10 * 60 * 1000);
+				const incidentId = toIncidentId(id, startedAt);
 				this.incidents.set(incidentId, {
 					id: incidentId,
 					probeId: id,
 					probeName: probe.name,
 					type: 'down',
-					startedAt: new Date(now - 10 * 60 * 1000).toISOString(), // 10 min ago
+					startedAt,
 					resolvedAt: null,
 					duration: null
 				});
 			}
 		}
 
-		// Inject realistic historical resolved incidents within last 24h
-		const probeOne = this.probes.get(`${this.name}:1`) ?? Array.from(this.probes.values())[0];
+		const probeOne = this.probes.get(toProbeId(this.name, 1)) ?? Array.from(this.probes.values())[0];
 		if (probeOne) {
-			const pastIncidentId = `inc:${probeOne.id}:${now - 7200000}`;
+			const startedAt = Temporal.Instant.fromEpochMilliseconds(nowMs - 2 * 3600 * 1000);
+			const resolvedAt = Temporal.Instant.fromEpochMilliseconds(nowMs - (2 * 3600 - 320) * 1000);
+			const pastIncidentId = toIncidentId(probeOne.id, startedAt);
 			this.incidents.set(pastIncidentId, {
 				id: pastIncidentId,
 				probeId: probeOne.id,
 				probeName: probeOne.name,
 				type: 'down',
-				startedAt: new Date(now - 2 * 3600 * 1000).toISOString(),
-				resolvedAt: new Date(now - (2 * 3600 - 320) * 1000).toISOString(),
-				duration: 320,
+				startedAt,
+				resolvedAt,
+				duration: Temporal.Duration.from({ seconds: 320 }),
 				cause: 'HTTP 503 - Service Unavailable'
 			});
 		}
 
-		// Past incident on mock:3 (12 min outage resolved)
-		const probeThree = this.probes.get(`${this.name}:3`);
+		const probeThree = this.probes.get(toProbeId(this.name, 3));
 		if (probeThree) {
-			const pastIncId3 = `inc:${probeThree.id}:${now - 18000000}`;
+			const startedAt = Temporal.Instant.fromEpochMilliseconds(nowMs - 5 * 3600 * 1000);
+			const resolvedAt = Temporal.Instant.fromEpochMilliseconds(nowMs - (5 * 3600 - 720) * 1000);
+			const pastIncId3 = toIncidentId(probeThree.id, startedAt);
 			this.incidents.set(pastIncId3, {
 				id: pastIncId3,
 				probeId: probeThree.id,
 				probeName: probeThree.name,
 				type: 'down',
-				startedAt: new Date(now - 5 * 3600 * 1000).toISOString(),
-				resolvedAt: new Date(now - (5 * 3600 - 720) * 1000).toISOString(),
-				duration: 720,
+				startedAt,
+				resolvedAt,
+				duration: Temporal.Duration.from({ seconds: 720 }),
 				cause: 'Connection Pool Timeout (504)'
 			});
 		}
 
-		// Degraded incident on mock:7 (25 min instability resolved)
-		const probeSeven = this.probes.get(`${this.name}:7`);
+		const probeSeven = this.probes.get(toProbeId(this.name, 7));
 		if (probeSeven) {
-			const pastIncId7 = `inc:${probeSeven.id}:${now - 32400000}`;
+			const startedAt = Temporal.Instant.fromEpochMilliseconds(nowMs - 9 * 3600 * 1000);
+			const resolvedAt = Temporal.Instant.fromEpochMilliseconds(nowMs - (9 * 3600 - 1500) * 1000);
+			const pastIncId7 = toIncidentId(probeSeven.id, startedAt);
 			this.incidents.set(pastIncId7, {
 				id: pastIncId7,
 				probeId: probeSeven.id,
 				probeName: probeSeven.name,
 				type: 'degraded',
-				startedAt: new Date(now - 9 * 3600 * 1000).toISOString(),
-				resolvedAt: new Date(now - (9 * 3600 - 1500) * 1000).toISOString(),
-				duration: 1500,
+				startedAt,
+				resolvedAt,
+				duration: Temporal.Duration.from({ seconds: 1500 }),
 				cause: 'Latency spike (>1800ms) - GC Pause'
 			});
 		}
 	}
 
-	/**
-	 * Resolves probe metadata (name, group, URL, criticality).
-	 */
 	private resolveBlueprint(index: number): ServiceBlueprint {
 		if (index <= BLUEPRINTS.length) {
 			return BLUEPRINTS[index - 1];
 		}
 
-		// Procedural generation beyond static blueprints
 		const group = GROUPS[index % GROUPS.length];
 		const criticality = CRITICALITIES[index % CRITICALITIES.length];
 		const name = `${group} Service #${index}`;
@@ -282,11 +267,6 @@ export class MockAdapter implements MonitoringAdapter {
 		};
 	}
 
-	/**
-	 * Resolves source provider identifier.
-	 * When running in default 'mock' demo mode, rotates across realistic multi-instance
-	 * sources ('kuma-prod', 'kuma-lan', 'uptimerobot') to showcase source badges out of the box.
-	 */
 	private resolveSource(index: number): string {
 		if (this.name !== 'mock') {
 			return this.name;
@@ -294,49 +274,25 @@ export class MockAdapter implements MonitoringAdapter {
 		return DEMO_SOURCES[(index - 1) % DEMO_SOURCES.length];
 	}
 
-	/**
-	 * Determines initial status according to target distribution:
-	 * ~90% up, ~3% degraded, ~2% down, ~3% paused, ~2% pending.
-	 */
 	private resolveInitialStatus(index: number): ProbeStatus {
 		const mod = index % 50;
-
-		if (mod === 12) {
-			return 'down'; // ~2% (1/50)
-		}
-		if (mod === 3 || mod === 28) {
-			return 'degraded'; // ~4% (2/50)
-		}
-		if (mod === 8 || mod === 44) {
-			return 'paused'; // ~4% (2/50)
-		}
-		if (mod === 23) {
-			return 'pending'; // ~2% (1/50)
-		}
-
-		return 'up'; // ~88%
+		if (mod === 12) return 'down';
+		if (mod === 3 || mod === 28) return 'degraded';
+		if (mod === 8 || mod === 44) return 'paused';
+		if (mod === 23) return 'pending';
+		return 'up';
 	}
 
-	/**
-	 * Computes realistic response time based on status.
-	 */
 	private computeResponseTime(status: ProbeStatus): number | null {
 		if (status === 'down' || status === 'paused' || status === 'pending') {
 			return null;
 		}
-
 		if (status === 'degraded') {
-			// Degraded: high latency between 350ms and 500ms
 			return Math.floor(350 + Math.random() * 150);
 		}
-
-		// UP status: nominal latency between 50ms and 250ms
 		return Math.floor(50 + Math.random() * 200);
 	}
 
-	/**
-	 * Computes realistic uptime percentage between 95.00% and 100.00%.
-	 */
 	private computeUptime(status: ProbeStatus, seedOffset: number): number {
 		const base = status === 'down' ? 96.2 : status === 'degraded' ? 97.8 : 99.4;
 		const variance = ((seedOffset % 17) / 17) * 0.6;
@@ -344,17 +300,12 @@ export class MockAdapter implements MonitoringAdapter {
 		return Math.round(finalValue * 100) / 100;
 	}
 
-	/**
-	 * Simulates live cycle: ~5% chance of status transition per probe plus latency micro-variations.
-	 */
 	private simulateLiveCycle(): void {
-		const now = Date.now();
-		const nowIso = new Date(now).toISOString();
+		const now = Temporal.Now.instant();
 
 		for (const probe of this.probes.values()) {
-			probe.lastCheck = nowIso;
+			probe.lastCheck = now;
 
-			// 5% chance of status transition
 			if (Math.random() < 0.05) {
 				const oldStatus = probe.status;
 				const newStatus = this.pickNextStatus(oldStatus);
@@ -363,36 +314,33 @@ export class MockAdapter implements MonitoringAdapter {
 					probe.status = newStatus;
 					probe.responseTime = this.computeResponseTime(newStatus);
 
-					// Handle incident lifecycle for transitions
 					if (newStatus === 'down' && oldStatus !== 'down') {
-						const incidentId = `inc:${probe.id}:${now}`;
+						const incidentId = toIncidentId(probe.id, now);
 						this.incidents.set(incidentId, {
 							id: incidentId,
 							probeId: probe.id,
 							probeName: probe.name,
 							type: 'down',
-							startedAt: nowIso,
+							startedAt: now,
 							resolvedAt: null,
 							duration: null
 						});
 					} else if (oldStatus === 'down' && newStatus !== 'down') {
-						// Close active incident
 						for (const incident of this.incidents.values()) {
 							if (incident.probeId === probe.id && incident.resolvedAt === null) {
-								incident.resolvedAt = nowIso;
+								incident.resolvedAt = now;
 								const durationSec = Math.max(
 									1,
-									Math.round((now - new Date(incident.startedAt).getTime()) / 1000)
+									Math.round((now.epochMilliseconds - incident.startedAt.epochMilliseconds) / 1000)
 								);
-								incident.duration = durationSec;
+								incident.duration = Temporal.Duration.from({ seconds: durationSec });
 							}
 						}
 					}
 				}
 			} else if (probe.status === 'up' || probe.status === 'degraded') {
-				// Micro-variations in latency for active probes
 				if (probe.responseTime !== null) {
-					const delta = (Math.random() - 0.5) * 30; // +/-15ms
+					const delta = (Math.random() - 0.5) * 30;
 					const updated = Math.round(probe.responseTime + delta);
 					probe.responseTime = Math.min(500, Math.max(50, updated));
 				}
@@ -400,18 +348,12 @@ export class MockAdapter implements MonitoringAdapter {
 		}
 	}
 
-	/**
-	 * Picks next status upon transition.
-	 */
 	private pickNextStatus(current: ProbeStatus): ProbeStatus {
 		const roll = Math.random();
-
 		switch (current) {
 			case 'down':
-				// High recovery probability
 				return roll < 0.8 ? 'up' : 'degraded';
 			case 'degraded':
-				// Recover to UP, drop to DOWN, or remain degraded
 				return roll < 0.7 ? 'up' : roll < 0.9 ? 'down' : 'degraded';
 			case 'paused':
 				return roll < 0.6 ? 'up' : 'paused';
@@ -421,7 +363,6 @@ export class MockAdapter implements MonitoringAdapter {
 				return roll < 0.7 ? 'up' : 'maintenance';
 			case 'up':
 			default:
-				// Occasional degradation or outage
 				return roll < 0.5 ? 'degraded' : roll < 0.8 ? 'down' : 'paused';
 		}
 	}

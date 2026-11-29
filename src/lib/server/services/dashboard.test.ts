@@ -7,6 +7,7 @@ import { dashboardService as store } from './dashboard.ts';
 
 function makeProbe(overrides: Partial<StoredProbe> & { id: StoredProbe['id'] }): StoredProbe {
 	return {
+		type: 'mock',
 		source: 'test',
 		name: 'Probe',
 		url: 'https://test.kato.io',

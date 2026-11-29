@@ -5,10 +5,9 @@ export {
 } from './dashboard.mapper.ts';
 export {
 	toIncidentDTO,
-	toProbeHistoryResponseDTO,
-	toStoredIncident
+	toProbeHistoryResponseDTO
 } from './incident.mapper.ts';
-export { toProbeDTO, toStoredProbe } from './probe.mapper.ts';
+export { toProbeDTO } from './probe.mapper.ts';
 export {
 	toApiErrorDTO,
 	toHealthCheckResponseDTO,

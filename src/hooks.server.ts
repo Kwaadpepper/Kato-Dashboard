@@ -1,9 +1,9 @@
-import { clearAdapters, registerAdapter, setActiveAdapter } from '#lib/server/adapter';
 import { createAndInitAdapter } from '#lib/server/adapters/factory';
-import { authService } from '#lib/server/services/auth';
 import { loadAdaptersConfig } from '#lib/server/config';
 import { toApiErrorDTO } from '#lib/server/mappers';
 import { startMultiPolling, type StopPolling } from '#lib/server/poller';
+import { adapterService } from '#lib/server/services/adapter';
+import { authService } from '#lib/server/services/auth';
 import { dashboardService } from '#lib/server/services/dashboard';
 import { sessionService } from '#lib/server/services/session';
 import type { MonitoringAdapter } from '#lib/types';
@@ -27,7 +27,7 @@ async function bootstrap(): Promise<void> {
 		katoGlobal.__katoStopPolling();
 		katoGlobal.__katoStopPolling = undefined;
 	}
-	clearAdapters();
+	adapterService.clear();
 
 	const adapterConfigs = loadAdaptersConfig(process.env);
 	console.log(`[Kato] Loading ${adapterConfigs.length} configured adapter instance(s)...`);
@@ -37,7 +37,7 @@ async function bootstrap(): Promise<void> {
 	for (const config of adapterConfigs) {
 		try {
 			const adapter = await createAndInitAdapter(config);
-			registerAdapter(adapter);
+			adapterService.register(adapter);
 			initializedAdapters.push(adapter);
 			console.log(`[Kato] Adapter initialized: "${adapter.name}" (type: ${config.type})`);
 		} catch (err) {
@@ -48,12 +48,12 @@ async function bootstrap(): Promise<void> {
 	if (initializedAdapters.length === 0) {
 		console.warn('[Kato] No adapters could be initialized. Falling back to default mock adapter.');
 		const fallback = await createAndInitAdapter({ id: 'mock', type: 'mock', count: 50 });
-		registerAdapter(fallback);
+		adapterService.register(fallback);
 		initializedAdapters.push(fallback);
 	}
 
 	// Set primary adapter for legacy endpoints
-	setActiveAdapter(initializedAdapters[0]);
+	adapterService.setActive(initializedAdapters[0]);
 
 	// Start independent background pollers and retain stopper to avoid duplicate intervals on reload
 	katoGlobal.__katoStopPolling = startMultiPolling(initializedAdapters, dashboardService);

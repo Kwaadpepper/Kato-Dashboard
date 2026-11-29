@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { IncidentDTO, ProbeDTO } from '../../dtos/index.ts';
 import type { DashboardDomainDelta, DashboardSnapshot } from '../../types/dashboard.type.ts';
-import { toIncidentId } from '../../types/incident.type.ts';
-import { toProbeId } from '../../types/probe.type.ts';
+import { toIncidentId, type StoredIncident } from '../../types/incident.type.ts';
+import { toProbeId, type StoredProbe } from '../../types/probe.type.ts';
 import { toSourceId } from '../../types/source.type.ts';
 import { FALLBACK_SETTINGS } from '../config.ts';
 import { Temporal } from '../utils/temporal.ts';
@@ -16,14 +15,30 @@ import {
 	toIncidentDTO,
 	toLoginActionErrorDTO,
 	toProbeDTO,
-	toProbeHistoryResponseDTO,
-	toStoredIncident,
-	toStoredProbe
+	toProbeHistoryResponseDTO
 } from './index.ts';
 
-describe('Server Domain <-> DTO mappers', () => {
-	it('round-trips ProbeDTO through StoredProbe (Temporal.Instant + ProbeId)', () => {
-		const dto: ProbeDTO = {
+describe('Server Domain -> DTO mappers', () => {
+	it('maps StoredProbe into a JSON-safe ProbeDTO', () => {
+		const lastCheck = Temporal.Instant.from('2026-11-29T10:00:00Z');
+		const downSince = Temporal.Instant.from('2026-11-29T09:58:00Z');
+		const stored: StoredProbe = {
+			id: toProbeId('uk', 1),
+			type: 'uptimekuma',
+			source: 'uptimekuma',
+			name: 'DB Primary',
+			url: 'db.internal:5432',
+			status: 'down',
+			responseTime: null,
+			uptime24h: 99.95,
+			uptime7d: 99.98,
+			lastCheck,
+			group: 'Infra',
+			criticality: 'critical',
+			downSince
+		};
+
+		assert.deepEqual(toProbeDTO(stored), {
 			id: 'uk:1',
 			source: 'uptimekuma',
 			name: 'DB Primary',
@@ -36,18 +51,26 @@ describe('Server Domain <-> DTO mappers', () => {
 			group: 'Infra',
 			criticality: 'critical',
 			downSince: '2026-11-29T09:58:00Z'
-		};
-
-		const stored = toStoredProbe(dto);
-		assert.ok(stored.lastCheck instanceof Temporal.Instant);
-		assert.ok(stored.downSince instanceof Temporal.Instant);
-
-		assert.deepEqual(toProbeDTO(stored), dto);
+		});
 	});
 
-	it('round-trips IncidentDTO through StoredIncident (Temporal.Instant & Duration)', () => {
-		const dto: IncidentDTO = {
-			id: 'inc:uk:1:1',
+	it('maps StoredIncident into a JSON-safe IncidentDTO', () => {
+		const probeId = toProbeId('uk', 1);
+		const startedAt = Temporal.Instant.from('2026-11-29T09:55:00Z');
+		const resolvedAt = Temporal.Instant.from('2026-11-29T09:57:05Z');
+		const stored: StoredIncident = {
+			id: toIncidentId(probeId, startedAt),
+			probeId,
+			probeName: 'DB Primary',
+			type: 'down',
+			startedAt,
+			resolvedAt,
+			duration: Temporal.Duration.from({ seconds: 125 }),
+			cause: 'Connection refused'
+		};
+
+		assert.deepEqual(toIncidentDTO(stored), {
+			id: toIncidentId(probeId, startedAt),
 			probeId: 'uk:1',
 			probeName: 'DB Primary',
 			type: 'down',
@@ -55,49 +78,36 @@ describe('Server Domain <-> DTO mappers', () => {
 			resolvedAt: '2026-11-29T09:57:05Z',
 			duration: 125,
 			cause: 'Connection refused'
-		};
-
-		const stored = toStoredIncident(dto);
-		assert.ok(stored.startedAt instanceof Temporal.Instant);
-		assert.ok(stored.resolvedAt instanceof Temporal.Instant);
-		assert.ok(stored.duration instanceof Temporal.Duration);
-		assert.equal(stored.duration.total({ unit: 'seconds' }), 125);
-
-		assert.deepEqual(toIncidentDTO(stored), dto);
+		});
 	});
 
 	it('maps DashboardSnapshot, DashboardDomainDelta, and HeartbeatDTO', () => {
 		const now = Temporal.Instant.from('2026-11-29T12:00:00Z');
 		const probeId = toProbeId('ur', 42);
-		const storedProbe = toStoredProbe(
-			{
-				id: probeId,
-				source: 'uptimerobot',
-				name: 'Gateway',
-				url: 'https://gw.example.com',
-				status: 'down',
-				responseTime: null,
-				uptime24h: 99,
-				uptime7d: 99.5,
-				lastCheck: now.toString(),
-				group: 'Core',
-				criticality: 'critical',
-				downSince: now.toString()
-			},
-			now
-		);
-		const storedInc = toStoredIncident(
-			{
-				id: toIncidentId(probeId, now),
-				probeId,
-				probeName: 'Gateway',
-				type: 'down',
-				startedAt: now.toString(),
-				resolvedAt: null,
-				duration: null
-			},
-			now
-		);
+		const storedProbe: StoredProbe = {
+			id: probeId,
+			type: 'uptimerobot',
+			source: 'uptimerobot',
+			name: 'Gateway',
+			url: 'https://gw.example.com',
+			status: 'down',
+			responseTime: null,
+			uptime24h: 99,
+			uptime7d: 99.5,
+			lastCheck: now,
+			group: 'Core',
+			criticality: 'critical',
+			downSince: now
+		};
+		const storedInc: StoredIncident = {
+			id: toIncidentId(probeId, now),
+			probeId,
+			probeName: 'Gateway',
+			type: 'down',
+			startedAt: now,
+			resolvedAt: null,
+			duration: null
+		};
 
 		const snapshot: DashboardSnapshot = {
 			probes: [storedProbe],
@@ -133,20 +143,21 @@ describe('Server Domain <-> DTO mappers', () => {
 	it('maps ProbeHistoryResponseDTO, HealthCheckResponseDTO, ApiErrorDTO, and LoginActionErrorDTO', () => {
 		const now = Temporal.Instant.from('2026-11-29T12:00:00Z');
 		const probeId = toProbeId('uk', 7);
-		const storedInc = toStoredIncident(
-			{
-				id: toIncidentId(probeId, now),
-				probeId,
-				probeName: 'Redis',
-				type: 'down',
-				startedAt: now.toString(),
-				resolvedAt: null,
-				duration: null
-			},
-			now
-		);
+		const storedInc: StoredIncident = {
+			id: toIncidentId(probeId, now),
+			probeId,
+			probeName: 'Redis',
+			type: 'down',
+			startedAt: now,
+			resolvedAt: null,
+			duration: null
+		};
 
-		const historyDto = toProbeHistoryResponseDTO(probeId, 'uptimekuma', [storedInc]);
+		const historyDto = toProbeHistoryResponseDTO({
+			probeId,
+			source: 'uptimekuma',
+			incidents: [storedInc]
+		});
 		assert.equal(historyDto.probeId, 'uk:7');
 		assert.equal(historyDto.source, 'uptimekuma');
 		assert.equal(historyDto.incidents.length, 1);

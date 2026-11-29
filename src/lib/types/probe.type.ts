@@ -10,6 +10,8 @@ export type Criticality = 'critical' | 'high' | 'medium' | 'low';
 /** Provider or instance identifier (e.g. "uptimerobot", "uptimekuma", "kuma_prod", "mock") */
 export type ProbeSource = string;
 
+export type ProbeType = 'uptimerobot' | 'uptimekuma' | 'mock';
+
 /**
  * The 6 possible operational statuses of a monitored probe.
  */
@@ -39,6 +41,7 @@ export type UptimePercentage = number;
  */
 export interface StoredProbe {
 	id: ProbeId;
+	type: ProbeType;
 	source: ProbeSource;
 	name: string;
 	url: string;

@@ -26,6 +26,15 @@ export interface StoredIncident {
 	cause?: string;
 }
 
+/**
+ * Domain result representing the resolved 24h incident history for a single probe.
+ */
+export interface ProbeHistory {
+	probeId: ProbeId;
+	source: string;
+	incidents: StoredIncident[];
+}
+
 /** Generates a canonical IncidentId for a probe at a given Temporal.Instant. */
 export function toIncidentId(probeId: ProbeId, timestamp: Temporal.Instant): IncidentId {
 	const id = `inc:${probeId}:${timestamp.epochMilliseconds}`;

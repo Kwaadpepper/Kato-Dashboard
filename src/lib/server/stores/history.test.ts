@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
-import { toIncidentId } from '../../types/incident.type.ts';
+import { toIncidentId, type StoredIncident } from '../../types/incident.type.ts';
 import { toProbeId } from '../../types/probe.type.ts';
-import { toStoredIncident } from '../mappers/incident.mapper.ts';
 import { Temporal } from '../utils/temporal.ts';
 import {
 	HISTORY_CACHE_TTL_MS,
@@ -20,18 +19,15 @@ describe('HistoryStore', () => {
 	it('caches probe history within TTL and expires after HISTORY_CACHE_TTL_MS', () => {
 		const t0 = Temporal.Instant.from('2026-11-29T10:00:00Z');
 		const probeId = toProbeId('ur', 1);
-		const inc = toStoredIncident(
-			{
-				id: toIncidentId(probeId, t0),
-				probeId,
-				probeName: 'API',
-				type: 'down',
-				startedAt: '2026-11-29T09:55:00Z',
-				resolvedAt: '2026-11-29T09:57:00Z',
-				duration: 120
-			},
-			t0
-		);
+		const inc: StoredIncident = {
+			id: toIncidentId(probeId, t0),
+			probeId,
+			probeName: 'API',
+			type: 'down',
+			startedAt: Temporal.Instant.from('2026-11-29T09:55:00Z'),
+			resolvedAt: Temporal.Instant.from('2026-11-29T09:57:00Z'),
+			duration: Temporal.Duration.from({ seconds: 120 })
+		};
 
 		store.set(probeId, [inc], t0);
 

@@ -2,6 +2,7 @@
 // LOCALIZATION & I18N
 // ============================================================================
 
+import type { Temporal } from 'temporal-polyfill';
 import type {
 	DashboardDeltaDTO,
 	DashboardStateDTO,
@@ -9,6 +10,8 @@ import type {
 } from '../dtos/dashboard.dto.ts';
 import type { IncidentDTO } from '../dtos/incident.dto.ts';
 import type { ProbeDTO } from '../dtos/probe.dto.ts';
+import type { StoredIncident } from './incident.type.ts';
+import type { ProbeId, ProbeType, StoredProbe } from './probe.type.ts';
 
 export type {
 	DashboardDomainDelta,
@@ -17,6 +20,7 @@ export type {
 export type {
 	IncidentId,
 	IncidentType,
+	ProbeHistory,
 	StoredIncident
 } from './incident.type.ts';
 export type {
@@ -27,6 +31,7 @@ export type {
 	ProbeSource,
 	ProbeStatus,
 	ProbeStatusEvent,
+	ProbeType,
 	StoredProbe,
 	UptimePercentage
 } from './probe.type.ts';
@@ -81,7 +86,7 @@ export type SSEEvent = SSEEventDTO;
 /**
  * Supported monitoring provider types.
  */
-export type AdapterProviderType = 'mock' | 'uptimerobot' | 'uptimekuma';
+export type AdapterProviderType = ProbeType;
 
 /**
  * Base repeatable configuration for any adapter instance.
@@ -146,17 +151,17 @@ export interface MonitoringAdapter {
   /** Unique adapter identifier or alias (e.g. "kuma_prod", "uptimerobot") */
   readonly name: string;
   /** Provider type (e.g. "uptimekuma", "uptimerobot", "mock") */
-  readonly type?: string;
+  readonly type?: ProbeType;
   /** Initializes the adapter with provider configuration */
   initialize(config: AdapterConfig): Promise<void>;
-  /** Fetches all probes mapped to the normalized data model */
-  fetchProbes(): Promise<ProbeDTO[]>;
-  /** Fetches incidents occurring since a given timestamp */
-  fetchIncidents(since: Date): Promise<IncidentDTO[]>;
+  /** Fetches all probes mapped at the provider edge into domain StoredProbe objects */
+  fetchProbes(): Promise<StoredProbe[]>;
+  /** Fetches domain incidents occurring since a given Temporal.Instant */
+  fetchIncidents(since: Temporal.Instant): Promise<StoredIncident[]>;
   /** Returns the recommended polling interval in milliseconds */
   getPollingInterval(): number;
-  /** Optional probe-level history fetcher for detailed view */
-  fetchProbeHistory?(probeId: string): Promise<IncidentDTO[]>;
+  /** Optional probe-level domain history fetcher for detailed view */
+  fetchProbeHistory?(probeId: ProbeId): Promise<StoredIncident[]>;
 }
 
 // ============================================================================
