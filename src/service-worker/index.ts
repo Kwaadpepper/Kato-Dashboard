@@ -5,16 +5,18 @@
 import { self } from '$app/service-worker';
 import { version } from '$app/env';
 import { immutable, assets } from '$app/manifest';
-import { resolve } from '$app/paths';
+import { asset, resolve } from '$app/paths';
 
 const sw = self;
 const CACHE_NAME = `kato-cache-v${version}`;
+const BASE_PREFIX = resolve('/').replace(/\/$/, '');
 
 // Resolve manifest assets to absolute pathnames
-const PRECACHE_ASSETS = [
-	...immutable.map((asset) => resolve(asset.path)),
-	...assets.map((asset) => resolve(asset.path))
+const PRECACHE_ASSETS: string[] = [
+	...immutable.map((entry) => `${BASE_PREFIX}/${entry.path.replace(/^\//, '')}`),
+	...assets.map((entry) => asset(entry.path))
 ];
+const PRECACHE_ASSET_SET = new Set(PRECACHE_ASSETS);
 
 sw.addEventListener('install', (event: ExtendableEvent) => {
 	event.waitUntil(
@@ -58,7 +60,7 @@ sw.addEventListener('fetch', (event: FetchEvent) => {
 			const cache = await caches.open(CACHE_NAME);
 
 			// 1. Immutable / static assets: Cache first
-			if (PRECACHE_ASSETS.includes(url.pathname)) {
+			if (PRECACHE_ASSET_SET.has(url.pathname)) {
 				const cached = await cache.match(event.request);
 				if (cached) return cached;
 			}
