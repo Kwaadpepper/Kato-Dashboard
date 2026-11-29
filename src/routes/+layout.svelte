@@ -14,7 +14,7 @@
   } from "#lib/utils/theme";
   import { onMount } from "svelte";
   import type { LayoutData } from "./$types";
-  import "./layout.css";
+  import "../app.css";
 
   let {
     data,

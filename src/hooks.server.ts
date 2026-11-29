@@ -79,7 +79,6 @@ export const handle: Handle = async ({ event, resolve }) => {
 		pathname === '/favicon.ico' ||
 		pathname === '/robots.txt' ||
 		pathname === '/manifest.webmanifest' ||
-		pathname === '/manifest.json' ||
 		pathname === '/service-worker.js' ||
 		pathname === '/apple-touch-icon.png' ||
 		pathname === '/api/health' ||

@@ -72,26 +72,14 @@
     }${probe.uptime24h !== null ? ` • 24h: ${probe.uptime24h}%` : ""}`,
   );
 
-  function triggerSelect(target: EventTarget | null) {
-    const customEvent = new CustomEvent("probe-detail", {
-      detail: probe,
-      bubbles: true,
-      composed: true,
-    });
-    if (target && "dispatchEvent" in target) {
-      (target as HTMLElement).dispatchEvent(customEvent);
-    }
+  function handleClick() {
     onselect?.(probe);
-  }
-
-  function handleClick(e: MouseEvent) {
-    triggerSelect(e.currentTarget);
   }
 
   function handleKeydown(e: KeyboardEvent) {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      triggerSelect(e.currentTarget);
+      onselect?.(probe);
     }
   }
 </script>

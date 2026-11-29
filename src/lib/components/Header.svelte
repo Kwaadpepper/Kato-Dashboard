@@ -48,7 +48,6 @@
     isMobile = false,
     forceZeroScroll = true,
     ontoggleZeroScroll,
-    onopenkeyboardhelp,
     onopenhelp,
   }: {
     probes: NormalizedProbe[];
@@ -58,7 +57,6 @@
     isMobile?: boolean;
     forceZeroScroll?: boolean;
     ontoggleZeroScroll?: () => void;
-    onopenkeyboardhelp?: () => void;
     onopenhelp?: () => void;
   } = $props();
 
@@ -555,11 +553,7 @@
     <button
       type="button"
       onclick={() => {
-        if (onopenhelp) {
-          onopenhelp();
-        } else if (onopenkeyboardhelp) {
-          onopenkeyboardhelp();
-        }
+        onopenhelp?.();
       }}
       class="p-1 rounded-md text-[var(--kato-text-secondary)] hover:text-[var(--kato-text-primary)] hover:bg-slate-800/30 transition-colors cursor-pointer"
       title="{t('helpModal.title')} (?)"
@@ -959,11 +953,7 @@
             type="button"
             onclick={() => {
               isSettingsOpen = false;
-              if (onopenhelp) {
-                onopenhelp();
-              } else if (onopenkeyboardhelp) {
-                onopenkeyboardhelp();
-              }
+              onopenhelp?.();
             }}
             class="w-full flex items-center justify-between px-3 py-2 text-left hover:bg-slate-800/30 transition-colors cursor-pointer text-[var(--kato-text-primary)] hover:text-emerald-400 group"
           >

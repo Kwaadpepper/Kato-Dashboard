@@ -131,12 +131,6 @@
     }
   }
 
-  function handleProbeDetailCustomEvent(e: Event) {
-    if (!isTvMode && "detail" in e) {
-      selectedProbe = (e as CustomEvent<NormalizedProbe>).detail;
-    }
-  }
-
   // Mobile pull-to-refresh touch gesture handling
   let touchStartY = 0;
   let isPulling = $state(false);
@@ -467,12 +461,6 @@
       });
     }
 
-    // Listen for bubbled 'probe-detail' custom event
-    const handleCustomProbeDetail = (e: Event) => {
-      handleProbeDetailCustomEvent(e);
-    };
-    window.addEventListener("probe-detail", handleCustomProbeDetail);
-
     // Unlock AudioContext on first user interaction (browser autoplay policy)
     const unlockHandler = () => {
       unlockAudio();
@@ -497,7 +485,6 @@
       unsubLocale();
       unsubAnonymize();
       cleanupInactivity();
-      window.removeEventListener("probe-detail", handleCustomProbeDetail);
       window.removeEventListener("pointerdown", unlockHandler);
       window.removeEventListener("keydown", unlockHandler);
       void exitTvMode();
