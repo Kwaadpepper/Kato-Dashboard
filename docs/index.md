@@ -16,6 +16,9 @@ hero:
       text: Connect Sources
       link: /guide/providers
     - theme: alt
+      text: Changelog (v1.6.0)
+      link: /changelog
+    - theme: alt
       text: View on GitHub
       link: https://github.com/Kwaadpepper/kato-dashboard
 

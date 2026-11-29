@@ -6,11 +6,12 @@
 Aggregate multiple **Uptime Kuma** and **UptimeRobot** instances in real time on your TV, NOC wallboard, or desktop.
 
 [![CI](https://github.com/Kwaadpepper/kato-dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/Kwaadpepper/kato-dashboard/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Kwaadpepper/kato-dashboard)](https://github.com/Kwaadpepper/kato-dashboard/releases)
 [![Docker](https://github.com/Kwaadpepper/kato-dashboard/actions/workflows/docker.yml/badge.svg)](https://github.com/Kwaadpepper/kato-dashboard/pkgs/container/kato-dashboard)
 [![Documentation](https://img.shields.io/badge/docs-GitHub%20Pages%20(EN%20%2F%20FR)-10b981)](https://kato.jeremydev.ovh/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-[**📘 Documentation (English)**](https://kato.jeremydev.ovh/) · [**🇫🇷 Documentation (Français)**](https://kato.jeremydev.ovh/fr/) · [**🚀 Quick Start (30s)**](#-quick-start-30-seconds) · [**🐳 Docker Image**](https://github.com/Kwaadpepper/kato-dashboard/pkgs/container/kato-dashboard)
+[**📘 Documentation (English)**](https://kato.jeremydev.ovh/) · [**🇫🇷 Documentation (Français)**](https://kato.jeremydev.ovh/fr/) · [**📋 Changelog**](CHANGELOG.md) · [**🚀 Quick Start (30s)**](#-quick-start-30-seconds) · [**🐳 Docker Image**](https://github.com/Kwaadpepper/kato-dashboard/pkgs/container/kato-dashboard)
 
 </div>
 

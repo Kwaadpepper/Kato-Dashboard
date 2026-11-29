@@ -1,4 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vitepress';
+
+const pkg = JSON.parse(
+	readFileSync(new URL('../../package.json', import.meta.url), 'utf-8')
+) as { version: string };
+const version = `v${pkg.version}`;
 
 export default defineConfig({
 	title: 'Kato Dashboard',
@@ -47,7 +53,21 @@ export default defineConfig({
 					{ text: 'Quick Start', link: '/guide/getting-started' },
 					{ text: 'Providers', link: '/guide/providers' },
 					{ text: 'Features', link: '/guide/features' },
-					{ text: 'Configuration', link: '/guide/configuration' }
+					{ text: 'Configuration', link: '/guide/configuration' },
+					{
+						text: version,
+						items: [
+							{ text: 'Changelog & Versions', link: '/changelog' },
+							{
+								text: 'GitHub Releases',
+								link: 'https://github.com/Kwaadpepper/kato-dashboard/releases'
+							},
+							{
+								text: 'Docker Images (GHCR)',
+								link: 'https://github.com/Kwaadpepper/kato-dashboard/pkgs/container/kato-dashboard'
+							}
+						]
+					}
 				],
 				sidebar: [
 					{
@@ -58,6 +78,10 @@ export default defineConfig({
 							{ text: 'Features & TV Mode', link: '/guide/features' },
 							{ text: 'Environment Variables', link: '/guide/configuration' }
 						]
+					},
+					{
+						text: 'Releases',
+						items: [{ text: `Changelog (${version})`, link: '/changelog' }]
 					}
 				],
 				footer: {
@@ -78,7 +102,21 @@ export default defineConfig({
 					{ text: 'Démarrage rapide', link: '/fr/guide/getting-started' },
 					{ text: 'Sources', link: '/fr/guide/providers' },
 					{ text: 'Fonctionnalités', link: '/fr/guide/features' },
-					{ text: 'Configuration', link: '/fr/guide/configuration' }
+					{ text: 'Configuration', link: '/fr/guide/configuration' },
+					{
+						text: version,
+						items: [
+							{ text: 'Versions & Changelog', link: '/fr/changelog' },
+							{
+								text: 'Releases GitHub',
+								link: 'https://github.com/Kwaadpepper/kato-dashboard/releases'
+							},
+							{
+								text: 'Images Docker (GHCR)',
+								link: 'https://github.com/Kwaadpepper/kato-dashboard/pkgs/container/kato-dashboard'
+							}
+						]
+					}
 				],
 				sidebar: [
 					{
@@ -89,6 +127,10 @@ export default defineConfig({
 							{ text: 'Fonctionnalités & Mode TV', link: '/fr/guide/features' },
 							{ text: 'Variables d’environnement', link: '/fr/guide/configuration' }
 						]
+					},
+					{
+						text: 'Versions',
+						items: [{ text: `Changelog (${version})`, link: '/fr/changelog' }]
 					}
 				],
 				footer: {
