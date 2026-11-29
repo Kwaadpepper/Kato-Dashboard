@@ -48,8 +48,8 @@ sw.addEventListener('fetch', (event: FetchEvent) => {
 
 	const url = new URL(event.request.url);
 
-	// Never intercept Server-Sent Events (/api/events) or API endpoints
-	if (url.pathname.startsWith('/api/')) {
+	// Never intercept cross-origin requests, Server-Sent Events (/api/events), or API endpoints
+	if (url.origin !== sw.location.origin || url.pathname.startsWith('/api/')) {
 		return;
 	}
 

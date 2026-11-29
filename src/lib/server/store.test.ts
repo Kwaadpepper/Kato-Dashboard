@@ -204,6 +204,77 @@ describe('DashboardStore lifecycle and memory leak prevention', () => {
 		// Incidents of deleted probe must be purged
 		assert.equal(updatedState.incidents.length, 0);
 	});
+
+	it('should escalate degraded incident to down incident on status transition', () => {
+		store.reset();
+		const baseProbe: NormalizedProbe = {
+			id: 'esc:1',
+			name: 'Checkout API',
+			url: 'https://checkout.example.com',
+			status: 'degraded',
+			responseTime: 900,
+			uptime24h: 99,
+			uptime7d: 99,
+			lastCheck: new Date().toISOString(),
+			criticality: 'critical',
+			group: 'Core',
+			source: 'test'
+		};
+
+		store.updateProbes([{ ...baseProbe }], 'test');
+		const openDegraded = store.getIncidents().filter((i) => i.resolvedAt === null);
+		assert.equal(openDegraded.length, 1);
+		assert.equal(openDegraded[0].type, 'degraded');
+
+		const delta = store.updateProbes([{ ...baseProbe, status: 'down', responseTime: null }], 'test');
+		assert.ok(delta !== null);
+		assert.equal(delta.resolvedIncidentIds.length, 1);
+		assert.equal(delta.newIncidents.length, 1);
+		assert.equal(delta.newIncidents[0].type, 'down');
+
+		const openAfter = store.getIncidents().filter((i) => i.resolvedAt === null);
+		assert.equal(openAfter.length, 1);
+		assert.equal(openAfter[0].type, 'down');
+	});
+
+	it('should not duplicate an open incident already loaded via loadInitialIncidents', () => {
+		store.reset();
+		const startedAt = new Date(Date.now() - 60_000).toISOString();
+		store.loadInitialIncidents([
+			{
+				id: 'init:down:1',
+				probeId: 'uk:42',
+				probeName: 'Auth DB',
+				type: 'down',
+				startedAt,
+				resolvedAt: null,
+				duration: null
+			}
+		]);
+
+		store.updateProbes(
+			[
+				{
+					id: 'uk:42',
+					name: 'Auth DB',
+					url: 'db.internal:5432',
+					status: 'down',
+					responseTime: null,
+					uptime24h: 95,
+					uptime7d: 99,
+					lastCheck: new Date().toISOString(),
+					criticality: 'high',
+					group: null,
+					source: 'uptimekuma'
+				}
+			],
+			'uptimekuma'
+		);
+
+		const openIncidents = store.getIncidents().filter((i) => i.resolvedAt === null);
+		assert.equal(openIncidents.length, 1);
+		assert.equal(openIncidents[0].id, 'init:down:1');
+	});
 });
 
 

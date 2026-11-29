@@ -513,7 +513,7 @@
         target.tagName === "SELECT" ||
         target.isContentEditable);
 
-    if (isInput) return;
+    if (isInput || event.ctrlKey || event.metaKey || event.altKey) return;
 
     if (event.key === "?" || (event.key === "/" && event.shiftKey)) {
       event.preventDefault();

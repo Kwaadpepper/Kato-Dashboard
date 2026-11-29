@@ -393,19 +393,19 @@ export class UptimeRobotAdapter implements MonitoringAdapter {
 
 	/**
 	 * Recommended polling interval in milliseconds.
-	 * Reads UPTIMEROBOT_POLL_INTERVAL or defaults to 30000 (30s).
+	 * Respects per-instance config.pollInterval first, then UPTIMEROBOT_POLL_INTERVAL, then 30000ms.
 	 */
 	getPollingInterval(): number {
+		if (typeof this.config.pollInterval === 'number' && this.config.pollInterval > 0) {
+			return this.config.pollInterval;
+		}
+
 		const envVal = process.env.UPTIMEROBOT_POLL_INTERVAL;
 		if (envVal) {
 			const parsed = parseInt(envVal, 10);
 			if (!isNaN(parsed) && parsed > 0) {
 				return parsed;
 			}
-		}
-
-		if (typeof this.config.pollInterval === 'number' && this.config.pollInterval > 0) {
-			return this.config.pollInterval;
 		}
 
 		return 30000;

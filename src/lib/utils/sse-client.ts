@@ -24,9 +24,17 @@ export function connectSSE(
 	onHeartbeat?: OnHeartbeatCallback,
 	onStatusChange?: OnStatusCallback
 ): () => void {
+	const BASE_RECONNECT_DELAY_MS = 3000;
+	const MAX_RECONNECT_DELAY_MS = 30_000;
+
 	let eventSource: EventSource | null = null;
 	let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+	let reconnectDelay = BASE_RECONNECT_DELAY_MS;
 	let isClosedByUser = false;
+
+	function resetBackoff() {
+		reconnectDelay = BASE_RECONNECT_DELAY_MS;
+	}
 
 	function setupEventSource() {
 		if (isClosedByUser) return;
@@ -35,12 +43,14 @@ export function connectSSE(
 			eventSource = new EventSource('/api/events');
 
 			eventSource.onopen = () => {
+				resetBackoff();
 				onStatusChange?.('connected');
 			};
 
 			eventSource.addEventListener('init', (event: MessageEvent) => {
 				try {
 					const data = JSON.parse(event.data) as DashboardState;
+					resetBackoff();
 					onStatusChange?.('connected');
 					onInit(data);
 				} catch (err) {
@@ -51,6 +61,7 @@ export function connectSSE(
 			eventSource.addEventListener('update', (event: MessageEvent) => {
 				try {
 					const data = JSON.parse(event.data) as DashboardDelta;
+					resetBackoff();
 					onStatusChange?.('connected');
 					onUpdate(data);
 				} catch (err) {
@@ -61,6 +72,7 @@ export function connectSSE(
 			eventSource.addEventListener('heartbeat', (event: MessageEvent) => {
 				try {
 					const data = JSON.parse(event.data) as { timestamp: string };
+					resetBackoff();
 					onStatusChange?.('connected');
 					if (onHeartbeat) {
 						onHeartbeat(data);
@@ -93,10 +105,13 @@ export function connectSSE(
 			eventSource = null;
 		}
 
+		const delay = reconnectDelay;
+		reconnectDelay = Math.min(reconnectDelay * 2, MAX_RECONNECT_DELAY_MS);
+
 		reconnectTimer = setTimeout(() => {
 			reconnectTimer = null;
 			setupEventSource();
-		}, 3000);
+		}, delay);
 	}
 
 	setupEventSource();

@@ -146,11 +146,14 @@ class DashboardStore {
 				this.probes.set(incoming.id, { ...incoming });
 				changed.push(incoming);
 
-				// Open incident if starting DOWN or DEGRADED
+				// Open incident if starting DOWN or DEGRADED (avoid duplicate if already loaded)
 				if (incoming.status === 'down' || incoming.status === 'degraded') {
-					const incident = this.openIncident(incoming, nowIso);
-					this.incidents.set(incident.id, incident);
-					newIncidents.push(incident);
+					const targetType = incoming.status === 'down' ? 'down' : 'degraded';
+					if (!this.hasOpenIncident(incoming.id, targetType)) {
+						const incident = this.openIncident(incoming, nowIso, now);
+						this.incidents.set(incident.id, incident);
+						newIncidents.push(incident);
+					}
 				}
 				continue;
 			}
@@ -178,23 +181,27 @@ class DashboardStore {
 				this.probes.set(incoming.id, { ...incoming });
 
 				if (statusChanged) {
-					// - Transition to problematic state ---------------
-					if (
-						(incoming.status === 'down' || incoming.status === 'degraded') &&
-						existing.status !== 'down' &&
-						existing.status !== 'degraded'
-					) {
-						const incident = this.openIncident(incoming, nowIso);
-						this.incidents.set(incident.id, incident);
-						newIncidents.push(incident);
+					const isIncomingProblem =
+						incoming.status === 'down' || incoming.status === 'degraded';
+					const wasExistingProblem =
+						existing.status === 'down' || existing.status === 'degraded';
+
+					// - Transition to problematic state (including degraded <-> down severity change) -
+					if (isIncomingProblem) {
+						if (wasExistingProblem) {
+							const resolved = this.closeIncident(incoming.id, nowIso);
+							resolvedIncidentIds.push(...resolved);
+						}
+						const targetType = incoming.status === 'down' ? 'down' : 'degraded';
+						if (!this.hasOpenIncident(incoming.id, targetType)) {
+							const incident = this.openIncident(incoming, nowIso, now);
+							this.incidents.set(incident.id, incident);
+							newIncidents.push(incident);
+						}
 					}
 
 					// - Recovery: transition back to healthy state ---------─
-					if (
-						incoming.status !== 'down' &&
-						incoming.status !== 'degraded' &&
-						(existing.status === 'down' || existing.status === 'degraded')
-					) {
+					if (!isIncomingProblem && wasExistingProblem) {
 						const resolved = this.closeIncident(incoming.id, nowIso);
 						resolvedIncidentIds.push(...resolved);
 					}
@@ -262,10 +269,30 @@ class DashboardStore {
 	// ============================================================================
 
 	/**
+	 * Checks whether an open incident already exists for a probe (optionally matching type).
+	 */
+	private hasOpenIncident(probeId: string, type?: 'down' | 'degraded'): boolean {
+		for (const incident of this.incidents.values()) {
+			if (
+				incident.probeId === probeId &&
+				incident.resolvedAt === null &&
+				(type === undefined || incident.type === type)
+			) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * Creates a new open incident for a degraded or down probe.
 	 */
-	private openIncident(probe: NormalizedProbe, nowIso: string): NormalizedIncident {
-		const incidentId = `inc:${probe.id}:${Date.now()}`;
+	private openIncident(
+		probe: NormalizedProbe,
+		nowIso: string,
+		nowMs = Date.now()
+	): NormalizedIncident {
+		const incidentId = `inc:${probe.id}:${nowMs}`;
 		return {
 			id: incidentId,
 			probeId: probe.id,

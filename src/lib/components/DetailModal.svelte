@@ -23,6 +23,7 @@
     formatEventDateTime,
   } from "#lib/utils/probe-history";
   import { getSourceBadge } from "#lib/utils/source";
+  import { isSafeHttpUrl } from "#lib/utils/url-cleaner";
   import Activity from "lucide-svelte/icons/activity";
   import CircleCheck from "lucide-svelte/icons/circle-check";
   import Clock from "lucide-svelte/icons/clock";
@@ -289,16 +290,24 @@
               {probe.name}
             </h2>
             {#if probe.url}
-              <a
-                href={probe.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="inline-flex items-center gap-1.5 text-xs font-mono text-slate-400 hover:text-emerald-400 truncate mt-1.5 max-w-full transition-colors"
-              >
-                <span class="truncate">{probe.url}</span>
-                <span class="sr-only"> {t("common.opensInNewTab")}</span>
-                <ExternalLink class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              </a>
+              {#if isSafeHttpUrl(probe.url)}
+                <a
+                  href={probe.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center gap-1.5 text-xs font-mono text-slate-400 hover:text-emerald-400 truncate mt-1.5 max-w-full transition-colors"
+                >
+                  <span class="truncate">{probe.url}</span>
+                  <span class="sr-only"> {t("common.opensInNewTab")}</span>
+                  <ExternalLink class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                </a>
+              {:else}
+                <span
+                  class="inline-flex items-center gap-1.5 text-xs font-mono text-slate-400 truncate mt-1.5 max-w-full"
+                >
+                  <span class="truncate">{probe.url}</span>
+                </span>
+              {/if}
             {/if}
           </div>
 

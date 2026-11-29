@@ -82,9 +82,11 @@ initAuth();
 
 /**
  * Indicates whether password authentication is enabled on the server.
+ * Accepts 'true', '1', or 'yes' (case-insensitive, trimmed), matching config.ts.
  */
-export function isAuthEnabled(): boolean {
-	return process.env.KATO_AUTH_ENABLED === 'true';
+export function isAuthEnabled(env: Record<string, string | undefined> = process.env): boolean {
+	const raw = env.KATO_AUTH_ENABLED?.trim().toLowerCase();
+	return raw === 'true' || raw === '1' || raw === 'yes';
 }
 
 /**

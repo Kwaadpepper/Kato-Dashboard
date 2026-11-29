@@ -5,6 +5,7 @@ import {
 	createSession,
 	getActiveSessionCount,
 	invalidateSession,
+	isAuthEnabled,
 	isSecureRequest,
 	isValidSession,
 	MAX_ACTIVE_SESSIONS,
@@ -98,5 +99,17 @@ describe('session lifecycle and memory bounds', () => {
 		invalidateSession(token);
 		assert.equal(isValidSession(token), false);
 		assert.equal(getActiveSessionCount(), 0);
+	});
+});
+
+describe('isAuthEnabled', () => {
+	it('accepts true, 1, yes case-insensitively and rejects other values', () => {
+		assert.equal(isAuthEnabled({ KATO_AUTH_ENABLED: 'true' }), true);
+		assert.equal(isAuthEnabled({ KATO_AUTH_ENABLED: ' TRUE ' }), true);
+		assert.equal(isAuthEnabled({ KATO_AUTH_ENABLED: '1' }), true);
+		assert.equal(isAuthEnabled({ KATO_AUTH_ENABLED: 'yes' }), true);
+		assert.equal(isAuthEnabled({ KATO_AUTH_ENABLED: 'false' }), false);
+		assert.equal(isAuthEnabled({ KATO_AUTH_ENABLED: '0' }), false);
+		assert.equal(isAuthEnabled({}), false);
 	});
 });

@@ -54,23 +54,26 @@ export function startPolling(adapter: MonitoringAdapter, store: DashboardStore):
 		}
 	}
 
-	// Fetch initial incidents from adapter (24h window)
-	adapter
-		.fetchIncidents(new Date(Date.now() - 24 * 60 * 60 * 1000))
-		.then((initialIncidents) => {
+	// Load initial 24h incidents before the first poll to avoid duplicating active incidents
+	void (async () => {
+		try {
+			const initialIncidents = await adapter.fetchIncidents(
+				new Date(Date.now() - 24 * 60 * 60 * 1000)
+			);
 			if (initialIncidents && initialIncidents.length > 0) {
 				store.loadInitialIncidents(initialIncidents);
 				console.log(
 					`[Poller] Loaded ${initialIncidents.length} initial incident(s) - adapter: ${adapter.name}`
 				);
 			}
-		})
-		.catch((err) => {
+		} catch (err) {
 			console.warn('[Poller] Warning while loading initial incidents:', err);
-		});
+		}
 
-	// Immediate initial execution
-	poll();
+		if (!stopped) {
+			await poll();
+		}
+	})();
 
 	// Start recurring interval
 	timer = setInterval(() => {

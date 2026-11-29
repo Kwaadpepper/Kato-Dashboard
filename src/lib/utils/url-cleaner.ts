@@ -16,3 +16,17 @@ export function cleanDisplayUrl(url?: string | null): string {
 
 	return cleaned;
 }
+
+/**
+ * Validates that a URL uses an explicit http:// or https:// scheme so it is safe
+ * to render as an external anchor href (blocks javascript:, data:, or bare host:port).
+ */
+export function isSafeHttpUrl(url?: string | null): boolean {
+	if (!url) return false;
+	try {
+		const parsed = new URL(url.trim());
+		return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+	} catch {
+		return false;
+	}
+}

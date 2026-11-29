@@ -107,7 +107,7 @@ export class UptimeKumaAdapter implements MonitoringAdapter {
 
 			for (const [key, metric] of Object.entries(statuses)) {
 				const probeId = `${this.idPrefix}:${key}`;
-				const status: ProbeStatus = metric.value === 1 ? 'up' : 'down';
+				const status: ProbeStatus = this.mapStatus(metric.value);
 				const rawRt = responseTimes[key]?.value;
 				const responseTime = rawRt !== undefined && rawRt !== null && rawRt >= 0 ? rawRt : null;
 
@@ -232,16 +232,16 @@ export class UptimeKumaAdapter implements MonitoringAdapter {
 
 	/**
 	 * Recommended polling interval in milliseconds.
-	 * Reads UPTIME_KUMA_POLL_INTERVAL or defaults to 60000ms.
+	 * Respects per-instance config.pollInterval first, then UPTIME_KUMA_POLL_INTERVAL, then 60000ms.
 	 */
 	getPollingInterval(): number {
+		if (typeof this.config.pollInterval === 'number' && this.config.pollInterval > 0) {
+			return this.config.pollInterval;
+		}
 		const envVal = process.env.UPTIME_KUMA_POLL_INTERVAL;
 		if (envVal) {
 			const parsed = Number.parseInt(envVal, 10);
 			if (!Number.isNaN(parsed) && parsed > 0) return parsed;
-		}
-		if (typeof this.config.pollInterval === 'number' && this.config.pollInterval > 0) {
-			return this.config.pollInterval;
 		}
 		return 60_000;
 	}
@@ -249,6 +249,24 @@ export class UptimeKumaAdapter implements MonitoringAdapter {
 	// ============================================================================
 	// PRIVATE METHODS
 	// ============================================================================
+
+	/**
+	 * Maps Uptime Kuma Prometheus monitor_status numeric values to Kato ProbeStatus:
+	 * 0 -> down, 1 -> up, 2 -> pending, 3 -> maintenance
+	 */
+	private mapStatus(value: number): ProbeStatus {
+		switch (value) {
+			case 1:
+				return 'up';
+			case 2:
+				return 'pending';
+			case 3:
+				return 'maintenance';
+			case 0:
+			default:
+				return 'down';
+		}
+	}
 
 	private trackIncidentState(
 		probeId: string,
@@ -301,8 +319,8 @@ export class UptimeKumaAdapter implements MonitoringAdapter {
 		for (const line of text.split('\n')) {
 			if (!line.startsWith(prefix)) continue;
 
-			const closeBrace = line.indexOf('}');
-			if (closeBrace === -1) continue;
+			const closeBrace = line.lastIndexOf('}');
+			if (closeBrace === -1 || closeBrace < prefix.length) continue;
 
 			const labelStr = line.slice(prefix.length, closeBrace);
 			const afterBrace = line.slice(closeBrace + 1).trimStart();
