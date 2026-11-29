@@ -111,13 +111,16 @@
     }
   }
 
-  // Focus management: capture opener element and restore focus on close
+  const isModalOpen = $derived(probe !== null);
+
+  // Focus management: capture opener element on open and restore focus on close
   $effect(() => {
-    if (probe) {
+    if (isModalOpen) {
       openerElement = document.activeElement as HTMLElement | null;
-      setTimeout(() => {
+      const focusTimer = setTimeout(() => {
         closeButtonElement?.focus();
       }, 30);
+      return () => clearTimeout(focusTimer);
     } else if (openerElement) {
       openerElement.focus();
       openerElement = null;
@@ -149,8 +152,8 @@
   // Optional background fetching of server/provider historical incident logs
   $effect(() => {
     const targetProbeId = probe?.id;
+    serverIncidents = null;
     if (!targetProbeId) {
-      serverIncidents = null;
       return;
     }
 

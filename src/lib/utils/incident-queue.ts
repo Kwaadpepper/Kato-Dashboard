@@ -253,3 +253,71 @@ export function createIncidentQueue(
 ): IncidentQueueManager {
 	return new IncidentQueueManager(initialIncidents, initialScrolling, locale);
 }
+
+/** Rolling retention window for client-side resolved incidents (24h in ms) */
+export const CLIENT_INCIDENT_RETENTION_MS = 24 * 60 * 60 * 1000;
+
+/** Upper bound on client-side resolved incidents to prevent unbounded browser RAM growth */
+export const MAX_CLIENT_RESOLVED_INCIDENTS = 1000;
+
+/**
+ * Merges incoming SSE incident deltas into the client incident list without mutating
+ * existing entries, computes resolution duration, and prunes resolved incidents older
+ * than the 24h rolling window (with a hard cap on resolved entries).
+ */
+export function mergeClientIncidents(
+	current: NormalizedIncident[],
+	newIncidents: NormalizedIncident[],
+	resolvedIncidentIds: string[],
+	timestampIso: string
+): NormalizedIncident[] {
+	const nowMs = new Date(timestampIso).getTime();
+	const cutoffMs = Number.isNaN(nowMs) ? Date.now() - CLIENT_INCIDENT_RETENTION_MS : nowMs - CLIENT_INCIDENT_RETENTION_MS;
+	const effectiveNowMs = Number.isNaN(nowMs) ? Date.now() : nowMs;
+
+	const incidentMap = new Map<string, NormalizedIncident>(current.map((i) => [i.id, i]));
+
+	for (const newInc of newIncidents) {
+		incidentMap.set(newInc.id, newInc);
+	}
+
+	for (const resolvedId of resolvedIncidentIds) {
+		const existing = incidentMap.get(resolvedId);
+		if (existing && existing.resolvedAt === null) {
+			const startMs = new Date(existing.startedAt).getTime();
+			const duration = Number.isNaN(startMs)
+				? 1
+				: Math.max(1, Math.round((effectiveNowMs - startMs) / 1000));
+			incidentMap.set(resolvedId, {
+				...existing,
+				resolvedAt: timestampIso,
+				duration
+			});
+		}
+	}
+
+	const active: NormalizedIncident[] = [];
+	const resolved: NormalizedIncident[] = [];
+
+	for (const inc of incidentMap.values()) {
+		if (inc.resolvedAt === null) {
+			active.push(inc);
+		} else {
+			const resolvedMs = new Date(inc.resolvedAt).getTime();
+			if (Number.isNaN(resolvedMs) || resolvedMs >= cutoffMs) {
+				resolved.push(inc);
+			}
+		}
+	}
+
+	if (resolved.length > MAX_CLIENT_RESOLVED_INCIDENTS) {
+		resolved.sort(
+			(a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()
+		);
+		resolved.length = MAX_CLIENT_RESOLVED_INCIDENTS;
+	}
+
+	return [...active, ...resolved].sort(
+		(a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()
+	);
+}

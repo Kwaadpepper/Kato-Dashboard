@@ -31,6 +31,7 @@
   } from "#lib/utils/anonymize";
   import { toggleFullscreen } from "#lib/utils/fullscreen";
   import { calculateGrid } from "#lib/utils/grid-calculator";
+  import { mergeClientIncidents } from "#lib/utils/incident-queue";
   import {
     emitMultipleStatusChangesNotification,
     emitProbeStatusNotification,
@@ -92,6 +93,7 @@
 
   // Set of probe IDs currently flashing (UP -> DOWN)
   let flashingProbeIds = $state<Set<string>>(new Set());
+  let probeFlashTimer: ReturnType<typeof setTimeout> | null = null;
 
   // Border flash on main container on UP -> DOWN transition
   let containerFlashing = $state(false);
@@ -317,8 +319,10 @@
           // Trigger flash on cards of newly DOWN probes
           if (newFlashing.size > 0) {
             flashingProbeIds = newFlashing;
-            setTimeout(() => {
+            if (probeFlashTimer) clearTimeout(probeFlashTimer);
+            probeFlashTimer = setTimeout(() => {
               flashingProbeIds = new Set();
+              probeFlashTimer = null;
             }, 2000);
           }
 
@@ -364,22 +368,18 @@
           }
         }
 
-        // B. Merge new and resolved incidents
+        // B. Merge new/resolved incidents and purge resolved entries older than 24h
         if (
           delta.newIncidents.length > 0 ||
-          delta.resolvedIncidentIds.length > 0
+          delta.resolvedIncidentIds.length > 0 ||
+          incidents.some((i) => i.resolvedAt !== null)
         ) {
-          const incidentMap = new Map(incidents.map((i) => [i.id, i]));
-          for (const newInc of delta.newIncidents) {
-            incidentMap.set(newInc.id, newInc);
-          }
-          for (const resolvedId of delta.resolvedIncidentIds) {
-            const existing = incidentMap.get(resolvedId);
-            if (existing && !existing.resolvedAt) {
-              existing.resolvedAt = delta.timestamp;
-            }
-          }
-          incidents = Array.from(incidentMap.values());
+          incidents = mergeClientIncidents(
+            incidents,
+            delta.newIncidents,
+            delta.resolvedIncidentIds,
+            delta.timestamp,
+          );
         }
 
         // C. Event timestamp
@@ -490,6 +490,7 @@
     return () => {
       if (disconnectSSE) disconnectSSE();
       if (flashTimer) clearTimeout(flashTimer);
+      if (probeFlashTimer) clearTimeout(probeFlashTimer);
       if (debounceTimer) clearTimeout(debounceTimer);
       if (observer) observer.disconnect();
       unsubTv();

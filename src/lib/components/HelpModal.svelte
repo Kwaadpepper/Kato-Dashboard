@@ -72,9 +72,10 @@
 	$effect(() => {
 		if (isOpen) {
 			previousActiveElement = document.activeElement as HTMLElement | null;
-			setTimeout(() => {
+			const focusTimer = setTimeout(() => {
 				closeButtonElement?.focus();
 			}, 30);
+			return () => clearTimeout(focusTimer);
 		} else if (previousActiveElement) {
 			previousActiveElement.focus();
 			previousActiveElement = null;
