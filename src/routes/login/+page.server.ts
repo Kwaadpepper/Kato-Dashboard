@@ -1,6 +1,7 @@
 import {
     createSession,
     isAuthEnabled,
+    isSecureRequest,
     isValidSession,
     SESSION_COOKIE_NAME,
     verifyConfiguredPassword
@@ -30,7 +31,7 @@ export const load: PageServerLoad = ({ cookies }) => {
  * SvelteKit form action processing password login submission.
  */
 export const actions: Actions = {
-	default: async ({ request, cookies }) => {
+	default: async ({ request, cookies, url }) => {
 		const formData = await request.formData();
 		const password = formData.get('password');
 
@@ -51,7 +52,7 @@ export const actions: Actions = {
 			path: '/',
 			httpOnly: true,
 			sameSite: 'strict',
-			secure: process.env.NODE_ENV === 'production',
+			secure: isSecureRequest(url, request.headers),
 			maxAge: 30 * 24 * 60 * 60 // 30 days in seconds
 		});
 

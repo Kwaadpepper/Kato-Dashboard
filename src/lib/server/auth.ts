@@ -130,3 +130,25 @@ export function isValidSession(token: string | undefined | null): boolean {
 export function invalidateSession(token: string): void {
 	activeSessions.delete(token);
 }
+
+/**
+ * Determines whether the incoming request arrived over HTTPS,
+ * either directly or via a TLS-terminating reverse proxy.
+ *
+ * @param url     Request URL
+ * @param headers Request headers
+ * @returns true if the request is HTTPS, false otherwise
+ */
+export function isSecureRequest(url: URL, headers: Headers): boolean {
+	if (url.protocol === 'https:') {
+		return true;
+	}
+
+	const forwardedProto = headers.get('x-forwarded-proto');
+	if (!forwardedProto) {
+		return false;
+	}
+
+	const firstProto = forwardedProto.split(',')[0]?.trim().toLowerCase();
+	return firstProto === 'https';
+}
