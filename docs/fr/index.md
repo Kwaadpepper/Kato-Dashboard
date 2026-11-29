@@ -61,7 +61,7 @@ docker run -d --name kato -p 3000:3000 \
 
 ## Inspection 24h & Vues Haute Densité
 
-| Panneau de Détail 24h & Incidents | Matrice Haute Densité (110+ sondes) |
-| :--- | :--- |
-| ![Modale de détail 24h Kato](/screenshots/kato-detail-modal.png) | ![Grille Haute Densité Kato](/screenshots/kato-high-density.png) |
-| Cliquez sur une sonde pour consulter sa latence, sa disponibilité 24h/7j et l'historique des coupures. | Adapte automatiquement la taille des tuiles à mesure que votre parc grandit — sans jamais ajouter de défilement. |
+| Panneau de Détail 24h & Incidents                                                                      | Matrice Haute Densité (110+ sondes)                                                                              |
+| :----------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------- |
+| ![Modale de détail 24h Kato](/screenshots/kato-detail-modal.png)                                       | ![Grille Haute Densité Kato](/screenshots/kato-high-density.png)                                                 |
+| Cliquez sur une sonde pour consulter sa latence, sa disponibilité 24h/7j et l'historique des coupures. | Adapte automatiquement la taille des tuiles à mesure que votre parc grandit - sans jamais ajouter de défilement. |

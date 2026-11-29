@@ -366,7 +366,7 @@
               <p class="text-2xl font-bold font-mono text-white">
                 {probe.responseTime !== null && probe.responseTime >= 0
                   ? `${probe.responseTime} ms`
-                  : "—"}
+                  : "-"}
               </p>
             </div>
 
@@ -383,7 +383,7 @@
               <p class="text-2xl font-bold font-mono text-emerald-300">
                 {probe.uptime24h !== null
                   ? `${probe.uptime24h.toFixed(2)}%`
-                  : "—"}
+                  : "-"}
               </p>
             </div>
           </div>
@@ -402,7 +402,7 @@
               <p class="text-lg font-bold font-mono text-slate-200">
                 {probe.uptime7d !== null
                   ? `${probe.uptime7d.toFixed(2)}%`
-                  : "—"}
+                  : "-"}
               </p>
             </div>
 
@@ -467,7 +467,7 @@
                     ? t("detailModal.availablePercent", {
                         percent: historyStats.availabilityPercentage.toFixed(2),
                       })
-                    : "—"}
+                    : "-"}
                 </span>
                 <span>{t("detailModal.now")}</span>
               </div>

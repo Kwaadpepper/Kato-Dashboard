@@ -9,7 +9,7 @@ export default defineConfig({
 		['link', { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
 		['meta', { name: 'theme-color', content: '#10b981' }],
 		['meta', { property: 'og:type', content: 'website' }],
-		['meta', { property: 'og:title', content: 'Kato — High-Density Monitoring Wallboard' }],
+		['meta', { property: 'og:title', content: 'Kato - High-Density Monitoring Wallboard' }],
 		[
 			'meta',
 			{

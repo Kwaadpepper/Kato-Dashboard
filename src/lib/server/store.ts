@@ -111,7 +111,7 @@ class DashboardStore {
 		const newIncidents: NormalizedIncident[] = [];
 		const resolvedIncidentIds: string[] = [];
 
-		// ── 0. Removal detection for target source ──────────────────────────────
+		// - 0. Removal detection for target source ---------------
 		const incomingIds = new Set(probes.map((p) => p.id));
 		if (effectiveSource) {
 			for (const [id, existingProbe] of this.probes.entries()) {
@@ -134,12 +134,12 @@ class DashboardStore {
 			}
 		}
 
-		// ── 1. Change detection ──────────────────────────────────────────────────
+		// - 1. Change detection -------------------------
 		for (const incoming of probes) {
 			const existing = this.probes.get(incoming.id);
 
 			if (!existing) {
-				// New probe — always considered a change
+				// New probe - always considered a change
 				if (incoming.status === 'down') {
 					incoming.downSince = incoming.downSince || nowIso;
 				}
@@ -178,7 +178,7 @@ class DashboardStore {
 				this.probes.set(incoming.id, { ...incoming });
 
 				if (statusChanged) {
-					// ── Transition to problematic state ──────────────────────────────
+					// - Transition to problematic state ---------------
 					if (
 						(incoming.status === 'down' || incoming.status === 'degraded') &&
 						existing.status !== 'down' &&
@@ -189,7 +189,7 @@ class DashboardStore {
 						newIncidents.push(incident);
 					}
 
-					// ── Recovery: transition back to healthy state ───────────────────
+					// - Recovery: transition back to healthy state ---------─
 					if (
 						incoming.status !== 'down' &&
 						incoming.status !== 'degraded' &&
@@ -200,18 +200,18 @@ class DashboardStore {
 					}
 				}
 			} else {
-				// No significant change — still update probe with latest check
+				// No significant change - still update probe with latest check
 				this.probes.set(incoming.id, { ...incoming });
 			}
 		}
 
-		// ── 2. Purge rolling window (resolved incidents > 24h) ───────────────────
+		// - 2. Purge rolling window (resolved incidents > 24h) ---------─
 		this.purgeOldIncidents(now);
 
-		// ── 3. Update timestamp ──────────────────────────────────────────────────
+		// - 3. Update timestamp -------------------------
 		this.lastUpdate = nowIso;
 
-		// ── 4. No significant changes -> no delta ────────────────────────────────
+		// - 4. No significant changes -> no delta ----------------
 		if (
 			changed.length === 0 &&
 			removedProbeIds.length === 0 &&
@@ -229,7 +229,7 @@ class DashboardStore {
 			timestamp: nowIso
 		};
 
-		// ── 5. Notify subscribers ────────────────────────────────────────────────
+		// - 5. Notify subscribers ------------------------
 		this.notifySubscribers(delta);
 
 		return delta;

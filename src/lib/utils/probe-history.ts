@@ -271,10 +271,10 @@ export function formatEventDateTime(
 	nowInput: Date | number = Date.now(),
 	locale: SupportedLocale = 'en'
 ): string {
-	if (!isoString) return '—';
+	if (!isoString) return '-';
 
 	const date = new Date(isoString);
-	if (isNaN(date.getTime())) return '—';
+	if (isNaN(date.getTime())) return '-';
 
 	const now = typeof nowInput === 'number' ? new Date(nowInput) : nowInput;
 	const isToday =

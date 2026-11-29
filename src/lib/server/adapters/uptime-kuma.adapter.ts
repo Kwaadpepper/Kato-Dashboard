@@ -27,7 +27,7 @@ interface RequestError extends Error {
 }
 
 /**
- * UptimeKuma adapter for Kato Dashboard — uses the Prometheus /metrics endpoint.
+ * UptimeKuma adapter for Kato Dashboard - uses the Prometheus /metrics endpoint.
  *
  * Implements MonitoringAdapter:
  * - Bearer token auth via UPTIME_KUMA_API_KEY (required if an API key has been created,
@@ -361,7 +361,7 @@ export class UptimeKumaAdapter implements MonitoringAdapter {
 
 			if (response.status === 401 || response.status === 403) {
 				console.error(
-					`[UptimeKuma] Unauthorized (${response.status}) — check UPTIME_KUMA_API_KEY.`
+					`[UptimeKuma] Unauthorized (${response.status}) - check UPTIME_KUMA_API_KEY.`
 				);
 				const err = new Error(`HTTP ${response.status}: Unauthorized`) as RequestError;
 				err.status = response.status;

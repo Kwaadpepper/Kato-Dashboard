@@ -140,7 +140,7 @@ export function loadAdaptersConfig(
 ): AdapterInstanceConfig[] {
 	const configs: AdapterInstanceConfig[] = [];
 
-	// ── 1. Named instances mode (KATO_ADAPTERS) ──────────────────────────────
+	// - 1. Named instances mode (KATO_ADAPTERS) ---------------
 	const rawAdapters = env.KATO_ADAPTERS?.trim();
 	if (rawAdapters) {
 		const aliases = rawAdapters.split(',').map((s) => s.trim()).filter(Boolean);
@@ -198,7 +198,7 @@ export function loadAdaptersConfig(
 		}
 	}
 
-	// ── 2. Legacy / simple mode (KATO_ADAPTER, ADAPTER_TYPE, or auto-detect) ─
+	// - 2. Legacy / simple mode (KATO_ADAPTER, ADAPTER_TYPE, or auto-detect) ─
 	const explicitAdapter = (env.KATO_ADAPTER || env.ADAPTER_TYPE || '').trim();
 	const rawUrKey = env.UPTIMEROBOT_API_KEY?.trim() ?? '';
 	const rawKumaUrl = env.UPTIME_KUMA_URL?.trim() ?? '';
@@ -259,7 +259,7 @@ export function loadAdaptersConfig(
 		}
 	}
 
-	// ── 3. Ultimate fallback ────────────────────────────────────────────────
+	// - 3. Ultimate fallback ------------------------
 	if (configs.length === 0) {
 		configs.push({
 			id: 'mock',

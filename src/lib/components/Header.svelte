@@ -297,7 +297,7 @@
         : 'text-lg'}"
     >
       KATO
-      <span class="sr-only"> — High-density monitoring dashboard</span>
+      <span class="sr-only"> - High-density monitoring dashboard</span>
     </h1>
 
     <!-- Overall score: {up}/{total} UP -->

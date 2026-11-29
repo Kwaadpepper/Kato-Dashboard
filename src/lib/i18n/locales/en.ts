@@ -5,7 +5,7 @@ export const en: TranslationSchema = {
 		appName: 'KATO',
 		loading: 'Loading monitoring probes...',
 		connectionLost: 'Connection lost',
-		reconnecting: '— attempting to reconnect...',
+		reconnecting: '- attempting to reconnect...',
 		operational: 'Operational',
 		close: 'Close',
 		recent: 'recent',
@@ -183,12 +183,12 @@ export const en: TranslationSchema = {
 		pull: 'Pull to refresh ({distance}px)'
 	},
 	login: {
-		title: 'Login — Kato Dashboard',
+		title: 'Login - Kato Dashboard',
 		passwordLabel: 'Password',
 		passwordPlaceholder: '••••••••••••',
 		unlock: 'Unlock',
 		invalidPassword: 'Incorrect password',
-		securityBadge: ' — Security Access'
+		securityBadge: ' - Security Access'
 	},
 	skipLink: {
 		navAria: 'Skip links',

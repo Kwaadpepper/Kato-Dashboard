@@ -4,11 +4,11 @@ Thank you for your interest in contributing!
 
 ## Ways to contribute
 
-- **Bug reports** — open an issue using the Bug Report template
-- **Feature requests** — open an issue using the Feature Request template
-- **New monitoring adapters** — see the adapter guide in the README
-- **Translations** — add a locale file in `src/lib/i18n/locales/`
-- **Bug fixes / improvements** — open a pull request
+- **Bug reports** - open an issue using the Bug Report template
+- **Feature requests** - open an issue using the Feature Request template
+- **New monitoring adapters** - see the adapter guide in the README
+- **Translations** - add a locale file in `src/lib/i18n/locales/`
+- **Bug fixes / improvements** - open a pull request
 
 ## Development setup
 
@@ -32,7 +32,7 @@ All three must pass. Please keep pull requests focused on a single topic.
 
 ## Branching
 
-- `main` — stable, always deployable
+- `main` - stable, always deployable
 - Feature branches: `feat/<short-description>`
 - Bug fix branches: `fix/<short-description>`
 

@@ -67,7 +67,7 @@
 </script>
 
 <svelte:head>
-  <title>Kato — High-Density Wallboard Monitoring</title>
+  <title>Kato - High-Density Wallboard Monitoring</title>
 </svelte:head>
 
 <div

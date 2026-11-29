@@ -1,6 +1,6 @@
 <div align="center">
 
-# Kato — High-Density Monitoring Wallboard
+# Kato - High-Density Monitoring Wallboard
 
 **Display 1 to 200+ monitoring probes on a single screen with zero scrolling.**  
 Aggregate multiple **Uptime Kuma** and **UptimeRobot** instances in real time on your TV, NOC wallboard, or desktop.
@@ -18,10 +18,10 @@ Aggregate multiple **Uptime Kuma** and **UptimeRobot** instances in real time on
 
 ## 📸 Screenshots
 
-![Kato Dashboard — Hero Wallboard View](docs/public/screenshots/kato-hero-dark.png)
+![Kato Dashboard - Hero Wallboard View](docs/public/screenshots/kato-hero-dark.png)
 
-| 24-Hour SLA & Outage Inspector | High-Density Zero-Scroll Matrix (110+ Probes) |
-| :---: | :---: |
+|                     24-Hour SLA & Outage Inspector                      |              High-Density Zero-Scroll Matrix (110+ Probes)               |
+| :---------------------------------------------------------------------: | :----------------------------------------------------------------------: |
 | ![Kato 24h Detail Modal](docs/public/screenshots/kato-detail-modal.png) | ![Kato High Density Grid](docs/public/screenshots/kato-high-density.png) |
 
 ---
@@ -30,7 +30,7 @@ Aggregate multiple **Uptime Kuma** and **UptimeRobot** instances in real time on
 
 - **📐 Guaranteed Zero-Scroll Grid**: Automatically scales cards from detailed tiles down to compact status cells so 100% of your monitors fit on screen without vertical or horizontal scrollbars.
 - **🔌 Multi-Source Aggregation & Color Badges**: Connect multiple **Uptime Kuma** servers (e.g., Production + LAN) and **UptimeRobot** accounts simultaneously on a single unified wallboard with color-coded source badges (`KP`, `KL`, `UR`).
-- **⚡ Auto-Detection & Zero Database**: Pass `UPTIME_KUMA_URL` or `UPTIMEROBOT_API_KEY` and Kato automatically enables the right provider—no database required, API keys never leave the server.
+- **⚡ Auto-Detection & Zero Database**: Pass `UPTIME_KUMA_URL` or `UPTIMEROBOT_API_KEY` and Kato automatically enables the right provider-no database required, API keys never leave the server.
 - **🎯 Smart Outage Prioritization**: Monitors experiencing outages (`DOWN`) automatically jump to the top-left of the screen, followed by `DEGRADED` monitors.
 - **📺 24/7 TV & NOC Mode (`?tv=1`)**: Automatic fullscreen, cursor auto-hide, OLED/AMOLED anti burn-in protection, Screen Wake Lock, and a continuous incident ticker.
 - **🔔 Desktop Notifications, Audio & PWA**: Install as a standalone desktop or mobile app (PWA), receive native OS notifications (`N`), and enable built-in audio chimes (`M`) for outages and recoveries.

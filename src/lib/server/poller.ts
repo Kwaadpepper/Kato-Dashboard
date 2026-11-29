@@ -31,7 +31,7 @@ export function startPolling(adapter: MonitoringAdapter, store: DashboardStore):
 	async function poll(): Promise<void> {
 		// Concurrency lock: skip if previous tick is still ongoing
 		if (isPolling) {
-			console.warn(`[Poller] Cycle skipped (previous run still active) — adapter: ${adapter.name}`);
+			console.warn(`[Poller] Cycle skipped (previous run still active) - adapter: ${adapter.name}`);
 			return;
 		}
 
@@ -44,11 +44,11 @@ export function startPolling(adapter: MonitoringAdapter, store: DashboardStore):
 				: 0;
 
 			console.log(
-				`[Poller] Polled ${probes.length} probes, ${changes} changes — adapter: ${adapter.name}`
+				`[Poller] Polled ${probes.length} probes, ${changes} changes - adapter: ${adapter.name}`
 			);
 		} catch (err) {
 			// Non-blocking: log error and preserve state
-			console.error(`[Poller] Error during polling — adapter: ${adapter.name}`, err);
+			console.error(`[Poller] Error during polling - adapter: ${adapter.name}`, err);
 		} finally {
 			isPolling = false;
 		}
@@ -61,7 +61,7 @@ export function startPolling(adapter: MonitoringAdapter, store: DashboardStore):
 			if (initialIncidents && initialIncidents.length > 0) {
 				store.loadInitialIncidents(initialIncidents);
 				console.log(
-					`[Poller] Loaded ${initialIncidents.length} initial incident(s) — adapter: ${adapter.name}`
+					`[Poller] Loaded ${initialIncidents.length} initial incident(s) - adapter: ${adapter.name}`
 				);
 			}
 		})
@@ -79,7 +79,7 @@ export function startPolling(adapter: MonitoringAdapter, store: DashboardStore):
 		}
 	}, intervalMs);
 
-	console.log(`[Poller] Started — adapter: ${adapter.name}, interval: ${intervalMs}ms`);
+	console.log(`[Poller] Started - adapter: ${adapter.name}, interval: ${intervalMs}ms`);
 
 	/**
 	 * Stops polling gracefully.
@@ -90,7 +90,7 @@ export function startPolling(adapter: MonitoringAdapter, store: DashboardStore):
 			clearInterval(timer);
 			timer = null;
 		}
-		console.log(`[Poller] Stopped — adapter: ${adapter.name}`);
+		console.log(`[Poller] Stopped - adapter: ${adapter.name}`);
 	}
 
 	return stop;

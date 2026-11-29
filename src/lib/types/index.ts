@@ -37,7 +37,7 @@ export type Criticality = 'critical' | 'high' | 'medium' | 'low';
 // ============================================================================
 
 /**
- * Normalized probe — unified data model regardless of monitoring provider.
+ * Normalized probe - unified data model regardless of monitoring provider.
  */
 export interface NormalizedProbe {
   /** Unique ID prefixed with provider name (e.g. "ur:12345", "mock:1") */

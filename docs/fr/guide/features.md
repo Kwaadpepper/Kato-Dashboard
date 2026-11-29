@@ -4,7 +4,7 @@
 
 ## 1. Grille Zéro-Scroll Adaptative
 
-Kato ajuste automatiquement la taille des cartes et la grille pour que toutes vos sondes tiennent sur un seul écran sans défilement vertical ni horizontal — que vous suiviez 10 services ou plus de 150.
+Kato ajuste automatiquement la taille des cartes et la grille pour que toutes vos sondes tiennent sur un seul écran sans défilement vertical ni horizontal - que vous suiviez 10 services ou plus de 150.
 
 ![Vue Haute Densité](/screenshots/kato-high-density.png)
 
@@ -49,14 +49,14 @@ Besoin de partager une capture d'écran de votre dashboard sans exposer vos noms
 
 ## 6. Raccourcis Clavier
 
-| Touche | Action |
-| :--- | :--- |
-| `Flèches` / `Origine` / `Fin` | Se déplacer d'une sonde à l'autre |
-| `Entrée` / `Espace` | Ouvrir le panneau de détail et d'historique 24h |
-| `F` | Activer / quitter le plein écran |
-| `M` | Activer / couper les alertes sonores |
-| `N` | Activer / désactiver les notifications de bureau |
-| `T` | Changer de thème (`Sombre` → `Clair` → `AMOLED`) |
-| `P` | Mettre en pause / reprendre le bandeau d'incidents |
-| `?` | Ouvrir l'aide et les raccourcis clavier |
-| `Échap` | Fermer la fenêtre active / quitter le mode TV |
+| Touche                        | Action                                             |
+| :---------------------------- | :------------------------------------------------- |
+| `Flèches` / `Origine` / `Fin` | Se déplacer d'une sonde à l'autre                  |
+| `Entrée` / `Espace`           | Ouvrir le panneau de détail et d'historique 24h    |
+| `F`                           | Activer / quitter le plein écran                   |
+| `M`                           | Activer / couper les alertes sonores               |
+| `N`                           | Activer / désactiver les notifications de bureau   |
+| `T`                           | Changer de thème (`Sombre` → `Clair` → `AMOLED`)   |
+| `P`                           | Mettre en pause / reprendre le bandeau d'incidents |
+| `?`                           | Ouvrir l'aide et les raccourcis clavier            |
+| `Échap`                       | Fermer la fenêtre active / quitter le mode TV      |

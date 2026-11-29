@@ -67,7 +67,7 @@
   });
 
   const tooltipText = $derived(
-    `${probe.name} — ${probe.status.toUpperCase()}${
+    `${probe.name} - ${probe.status.toUpperCase()}${
       probe.responseTime !== null ? ` (${probe.responseTime}ms)` : ""
     }${probe.uptime24h !== null ? ` • 24h: ${probe.uptime24h}%` : ""}`,
   );
@@ -111,8 +111,8 @@
   aria-label={t("probe.dotAria", {
     name: probe.name,
     status: statusLabel,
-    latency: probe.responseTime !== null ? `${probe.responseTime}ms` : "—",
-    uptime: probe.uptime24h !== null ? `${probe.uptime24h}%` : "—",
+    latency: probe.responseTime !== null ? `${probe.responseTime}ms` : "-",
+    uptime: probe.uptime24h !== null ? `${probe.uptime24h}%` : "-",
   })}
 >
   <div
@@ -137,7 +137,7 @@
       <p class="font-bold text-slate-100 truncate max-w-50">{probe.name}</p>
       <p class={color.textClass}>
         {probe.status.toUpperCase()}{probe.responseTime !== null
-          ? ` — ${probe.responseTime}ms`
+          ? ` - ${probe.responseTime}ms`
           : ""}
       </p>
       {#if probe.uptime24h !== null}

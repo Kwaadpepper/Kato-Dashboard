@@ -90,11 +90,11 @@
   const responseTimeDisplay = $derived(
     probe.responseTime !== null && probe.responseTime >= 0
       ? `${probe.responseTime} ms`
-      : "—",
+      : "-",
   );
 
   const uptimeDisplay = $derived(
-    probe.uptime24h !== null ? `${probe.uptime24h.toFixed(2)}%` : "—",
+    probe.uptime24h !== null ? `${probe.uptime24h.toFixed(2)}%` : "-",
   );
 
   const displayUrl = $derived(cleanDisplayUrl(probe.url));
@@ -271,7 +271,7 @@
       : ''} {isDownOver1Min ? 'kato-glow-red' : ''} {shouldFlash
       ? 'animate-kato-border-flash'
       : ''}"
-    title="{probe.name} — {probe.status.toUpperCase()} ({responseTimeDisplay})"
+    title="{probe.name} - {probe.status.toUpperCase()} ({responseTimeDisplay})"
     tabindex={tabIndex}
     role="button"
     aria-label="{probe.name} : {statusLabel}, {t(

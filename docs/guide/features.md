@@ -4,7 +4,7 @@
 
 ## 1. Adaptive Zero-Scroll Wallboard
 
-Kato automatically adjusts card sizes and grid layout so all your monitors fit inside a single screen without vertical or horizontal scrolling — whether you monitor 10 services or 150+.
+Kato automatically adjusts card sizes and grid layout so all your monitors fit inside a single screen without vertical or horizontal scrolling - whether you monitor 10 services or 150+.
 
 ![High Density View](/screenshots/kato-high-density.png)
 
@@ -49,14 +49,14 @@ Need to share a screenshot of your dashboard without exposing internal server na
 
 ## 6. Keyboard Shortcuts
 
-| Key | Action |
-| :--- | :--- |
-| `Arrow Keys` / `Home` / `End` | Navigate across monitors in the grid |
-| `Enter` / `Space` | Open 24-hour detail & outage history panel |
-| `F` | Toggle fullscreen |
-| `M` | Toggle sound alerts |
-| `N` | Toggle desktop notifications |
-| `T` | Cycle color themes (`Dark` → `Light` → `AMOLED`) |
-| `P` | Pause / resume the bottom incident ticker |
-| `?` | Open the Help & Shortcuts window |
-| `Escape` | Close active window / exit TV mode |
+| Key                           | Action                                           |
+| :---------------------------- | :----------------------------------------------- |
+| `Arrow Keys` / `Home` / `End` | Navigate across monitors in the grid             |
+| `Enter` / `Space`             | Open 24-hour detail & outage history panel       |
+| `F`                           | Toggle fullscreen                                |
+| `M`                           | Toggle sound alerts                              |
+| `N`                           | Toggle desktop notifications                     |
+| `T`                           | Cycle color themes (`Dark` → `Light` → `AMOLED`) |
+| `P`                           | Pause / resume the bottom incident ticker        |
+| `?`                           | Open the Help & Shortcuts window                 |
+| `Escape`                      | Close active window / exit TV mode               |

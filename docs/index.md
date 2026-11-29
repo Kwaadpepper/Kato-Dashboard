@@ -61,7 +61,7 @@ docker run -d --name kato -p 3000:3000 \
 
 ## 24-Hour Inspection & High-Density Views
 
-| 24-Hour SLA & Incident Inspector | High-Density Matrix (110+ Monitors) |
-| :--- | :--- |
-| ![Kato 24h Detail Modal](/screenshots/kato-detail-modal.png) | ![Kato High Density Grid](/screenshots/kato-high-density.png) |
-| Click any monitor to inspect latency, 24h/7d availability, hourly status bars, and recent outages. | Automatically adapts tile density as your infrastructure grows — without ever adding a scrollbar. |
+| 24-Hour SLA & Incident Inspector                                                                   | High-Density Matrix (110+ Monitors)                                                               |
+| :------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------ |
+| ![Kato 24h Detail Modal](/screenshots/kato-detail-modal.png)                                       | ![Kato High Density Grid](/screenshots/kato-high-density.png)                                     |
+| Click any monitor to inspect latency, 24h/7d availability, hourly status bars, and recent outages. | Automatically adapts tile density as your infrastructure grows - without ever adding a scrollbar. |
