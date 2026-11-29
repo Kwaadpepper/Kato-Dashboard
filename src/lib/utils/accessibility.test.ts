@@ -68,7 +68,7 @@ describe('RGAA and Keyboard Accessibility Conformance', () => {
 
 	it('should verify LoginForm template has aria-invalid and aria-describedby for errors', () => {
 		const loginForm = readFileSync(
-			resolve(process.cwd(), 'src/lib/components/LoginForm.svelte'),
+			resolve(process.cwd(), 'src/lib/components/auth/LoginForm.svelte'),
 			'utf-8'
 		);
 		assert.match(loginForm, /aria-invalid=\{hasError\}/, 'Password input must have aria-invalid');

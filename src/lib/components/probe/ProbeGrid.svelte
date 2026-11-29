@@ -1,7 +1,7 @@
 <script lang="ts">
-  import ProbeCell from "#lib/components/ProbeCell.svelte";
-  import ProbeDot from "#lib/components/ProbeDot.svelte";
-  import { t } from "#lib/i18n";
+  import ProbeCell from "#lib/components/probe/ProbeCell.svelte";
+  import ProbeDot from "#lib/components/probe/ProbeDot.svelte";
+  import { localeState } from "#lib/client";
   import type { GridLayout, NormalizedProbe, ProbeStatus } from "#lib/types";
   import { calculateNextGridIndex } from "#lib/utils/keyboard-grid";
 
@@ -71,7 +71,7 @@
     : 'p-2 sm:p-4'} select-none"
   style="contain: content;"
   role="region"
-  aria-label={t("common.probeGridAria")}
+  aria-label={localeState.t("common.probeGridAria")}
   onkeydown={handleGridKeydown}
 >
   <div

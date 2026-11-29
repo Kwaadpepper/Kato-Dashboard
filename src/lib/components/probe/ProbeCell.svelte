@@ -1,11 +1,5 @@
 <script lang="ts">
-  import {
-    getLocale,
-    onLocaleChange,
-    t as translate,
-    type SupportedLocale,
-    type TranslationKey,
-  } from "#lib/i18n";
+  import { localeState } from "#lib/client";
   import type { GridDensity, NormalizedProbe, ProbeStatus } from "#lib/types";
   import { STATUS_COLORS, getStatusLabel } from "#lib/utils/colors";
   import { getSourceBadge } from "#lib/utils/source";
@@ -16,7 +10,6 @@
   import LoaderCircle from "lucide-svelte/icons/loader-circle";
   import TriangleAlert from "lucide-svelte/icons/triangle-alert";
   import Wrench from "lucide-svelte/icons/wrench";
-  import { onMount } from "svelte";
 
   let {
     probe,
@@ -38,16 +31,11 @@
     oncellfocus?: () => void;
   } = $props();
 
-  let activeLocale = $state<SupportedLocale>(getLocale());
-  const t = (
-    key: TranslationKey | string,
-    params?: Record<string, string | number>,
-  ) => translate(key, params, activeLocale);
-
-  onMount(() => onLocaleChange((loc) => (activeLocale = loc)));
+  const t = (key: string, params?: Record<string, string | number>) =>
+    localeState.t(key, params);
 
   const color = $derived(STATUS_COLORS[probe.status] ?? STATUS_COLORS.up);
-  const statusLabel = $derived(getStatusLabel(probe.status, activeLocale));
+  const statusLabel = $derived(getStatusLabel(probe.status, localeState.current));
   const isDown = $derived(probe.status === "down");
   const isDownOver1Min = $derived.by(() => {
     if (!isDown) return false;

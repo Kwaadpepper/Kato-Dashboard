@@ -1,15 +1,8 @@
 <script lang="ts">
-  import {
-    getLocale,
-    onLocaleChange,
-    t as translate,
-    type SupportedLocale,
-    type TranslationKey,
-  } from "#lib/i18n";
+  import { localeState } from "#lib/client";
   import type { NormalizedProbe, ProbeStatus } from "#lib/types";
   import { STATUS_COLORS, getStatusLabel } from "#lib/utils/colors";
   import { getProbeDotSize } from "#lib/utils/probe-dot";
-  import { onMount } from "svelte";
 
   let {
     probe,
@@ -31,16 +24,11 @@
     oncellfocus?: () => void;
   } = $props();
 
-  let activeLocale = $state<SupportedLocale>(getLocale());
-  const t = (
-    key: TranslationKey | string,
-    params?: Record<string, string | number>,
-  ) => translate(key, params, activeLocale);
-
-  onMount(() => onLocaleChange((loc) => (activeLocale = loc)));
+  const t = (key: string, params?: Record<string, string | number>) =>
+    localeState.t(key, params);
 
   const color = $derived(STATUS_COLORS[probe.status] ?? STATUS_COLORS.up);
-  const statusLabel = $derived(getStatusLabel(probe.status, activeLocale));
+  const statusLabel = $derived(getStatusLabel(probe.status, localeState.current));
   const isDown = $derived(probe.status === "down");
   const isDownOver1Min = $derived.by(() => {
     if (!isDown) return false;
@@ -120,22 +108,22 @@
     class="absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 hidden group-hover:flex flex-col items-center z-50 pointer-events-none"
   >
     <div
-      class="bg-slate-900 text-white text-[11px] rounded py-1 px-2.5 shadow-2xl border border-slate-700 whitespace-nowrap font-mono"
+      class="bg-base-200 text-base-content text-[11px] rounded py-1 px-2.5 shadow-2xl border border-base-300 whitespace-nowrap font-mono"
     >
-      <p class="font-bold text-slate-100 truncate max-w-50">{probe.name}</p>
+      <p class="font-bold text-base-content truncate max-w-50">{probe.name}</p>
       <p class={color.textClass}>
         {probe.status.toUpperCase()}{probe.responseTime !== null
           ? ` - ${probe.responseTime}ms`
           : ""}
       </p>
       {#if probe.uptime24h !== null}
-        <p class="text-slate-400 text-[10px]">
+        <p class="text-base-content/60 text-[10px]">
           {t("probe.uptime24h")}: {probe.uptime24h}%
         </p>
       {/if}
     </div>
     <div
-      class="w-1.5 h-1.5 bg-slate-900 border-r border-b border-slate-700 rotate-45 -mt-1"
+      class="w-1.5 h-1.5 bg-base-200 border-r border-b border-base-300 rotate-45 -mt-1"
     ></div>
   </div>
 </div>
