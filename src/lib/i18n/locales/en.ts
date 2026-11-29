@@ -217,9 +217,15 @@ export const en: TranslationSchema = {
 		secondShort: 's',
 		minuteShort: 'm',
 		hourShort: 'h',
-		dayShort: 'd',
+		dayShort: 'd'
+	},
+	history: {
+		slotOperational: '100% operational',
+		slotOutage: 'Outage ({duration})',
+		slotDegraded: 'Degraded ({duration})',
 		todayAt: 'Today at {time}',
-		yesterdayAt: 'Yesterday at {time}'
+		yesterdayAt: 'Yesterday at {time}',
+		dateAt: '{month}/{day} at {time}'
 	},
 	notifications: {
 		statusChangedTitle: '{name}: {status}',

@@ -220,8 +220,14 @@ export interface TranslationSchema {
 		minuteShort: string;
 		hourShort: string;
 		dayShort: string;
+	};
+	history: {
+		slotOperational: string;
+		slotOutage: string;
+		slotDegraded: string;
 		todayAt: string;
 		yesterdayAt: string;
+		dateAt: string;
 	};
 	notifications: {
 		statusChangedTitle: string;
