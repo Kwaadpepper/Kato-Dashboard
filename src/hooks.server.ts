@@ -1,8 +1,9 @@
 import { clearAdapters, registerAdapter, setActiveAdapter } from '#lib/server/adapter';
 import { createAndInitAdapter } from '#lib/server/adapters/factory';
-import { isAuthEnabled, isValidSession, SESSION_COOKIE_NAME } from '#lib/server/auth';
+import { authService } from '#lib/server/services/auth';
 import { loadAdaptersConfig } from '#lib/server/config';
 import { startMultiPolling, type StopPolling } from '#lib/server/poller';
+import { sessionService } from '#lib/server/services/session';
 import { store } from '#lib/server/store';
 import type { MonitoringAdapter } from '#lib/types';
 import { redirect } from '@sveltejs/kit';
@@ -70,7 +71,7 @@ await bootstrap();
  * Manages access control when KATO_AUTH_ENABLED is active.
  */
 export const handle: Handle = async ({ event, resolve }) => {
-	if (!isAuthEnabled()) return resolve(event);
+	if (!authService.isEnabled()) return resolve(event);
 
 	const { pathname } = event.url;
 	if (
@@ -85,8 +86,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 		pathname.startsWith('/icon-')
 	) return resolve(event);
 
-	const sessionToken = event.cookies.get(SESSION_COOKIE_NAME);
-	const authenticated = isValidSession(sessionToken);
+	const authenticated = sessionService.hasActiveSession(event.cookies);
 
 	if (pathname === '/login') {
 		if (authenticated) throw redirect(303, '/');

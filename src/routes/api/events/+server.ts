@@ -1,18 +1,17 @@
-import { isAuthEnabled, isValidSession, SESSION_COOKIE_NAME } from '#lib/server/auth';
+import { authService } from '#lib/server/services/auth';
+import { sessionService } from '#lib/server/services/session';
 import { store } from '#lib/server/store';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = ({ cookies, request }) => {
-	// Verify session if authentication is enabled
-	if (isAuthEnabled()) {
-		const token = cookies.get(SESSION_COOKIE_NAME);
-		if (!isValidSession(token)) {
-			return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-				status: 401,
-				headers: { 'Content-Type': 'application/json' }
-			});
-		}
-	}
+
+	if (authService.isEnabled() && !sessionService.hasActiveSession(cookies)) {
+		return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+			status: 401,
+			headers: { 'Content-Type': 'application/json' }
+		});
+    }
+
 	let unsubscribe: (() => void) | null = null;
 	let heartbeatInterval: ReturnType<typeof setInterval> | null = null;
 	let streamController: ReadableStreamDefaultController<Uint8Array> | null = null;

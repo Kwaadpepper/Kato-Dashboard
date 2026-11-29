@@ -1,5 +1,6 @@
 import { getAdapterForProbe } from '#lib/server/adapter';
-import { isAuthEnabled, isValidSession, SESSION_COOKIE_NAME } from '#lib/server/auth';
+import { authService } from '#lib/server/services/auth';
+import { sessionService } from '#lib/server/services/session';
 import { store } from '#lib/server/store';
 import type { NormalizedIncident } from '#lib/types';
 import type { RequestHandler } from './$types';
@@ -45,12 +46,9 @@ function setCachedHistory(probeId: string, incidents: NormalizedIncident[], now:
 }
 
 export const GET: RequestHandler = async ({ params, cookies }) => {
-	// Access control when authentication is enabled
-	if (isAuthEnabled()) {
-		const token = cookies.get(SESSION_COOKIE_NAME);
-		if (!isValidSession(token)) {
-			return Response.json({ error: 'Unauthorized' }, { status: 401 });
-		}
+
+	if (authService.isEnabled() && !sessionService.hasActiveSession(cookies)) {
+		return Response.json({ error: 'Unauthorized' }, { status: 401 });
 	}
 
 	const probeId = params.id;

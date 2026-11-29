@@ -1,12 +1,5 @@
-import {
-    createSession,
-    isAuthEnabled,
-    isSecureRequest,
-    isValidSession,
-    SESSION_COOKIE_NAME,
-    SESSION_MAX_AGE_SECONDS,
-    verifyConfiguredPassword
-} from '#lib/server/auth';
+import { authService } from '#lib/server/services/auth';
+import { sessionService } from '#lib/server/services/session';
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -16,12 +9,11 @@ import type { Actions, PageServerLoad } from './$types';
  * the user already holds a valid active session.
  */
 export const load: PageServerLoad = ({ cookies }) => {
-	if (!isAuthEnabled()) {
+	if (!authService.isEnabled()) {
 		throw redirect(303, '/');
 	}
 
-	const token = cookies.get(SESSION_COOKIE_NAME);
-	if (isValidSession(token)) {
+	if (sessionService.hasActiveSession(cookies)) {
 		throw redirect(303, '/');
 	}
 
@@ -40,22 +32,12 @@ export const actions: Actions = {
 			return fail(400, { error: true });
 		}
 
-		const isValid = verifyConfiguredPassword(password);
-		if (!isValid) {
+		if (!authService.verifyConfiguredPassword(password)) {
 			return fail(400, { error: true });
 		}
 
-		// Create random session token in memory
-		const token = createSession();
-
-		// Set secure HTTP-Only session cookie (SameSite=Strict, maxAge=30d)
-		cookies.set(SESSION_COOKIE_NAME, token, {
-			path: '/',
-			httpOnly: true,
-			sameSite: 'strict',
-			secure: isSecureRequest(url, request.headers),
-			maxAge: SESSION_MAX_AGE_SECONDS
-		});
+		// Create session in memory and write HTTP-Only session cookie
+		sessionService.createSession(cookies, url, request.headers);
 
 		throw redirect(303, '/');
 	}
