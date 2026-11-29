@@ -7,6 +7,7 @@
     type TranslationKey,
   } from "#lib/i18n";
   import type { NormalizedIncident, NormalizedProbe } from "#lib/types";
+  import type { ProbeHistoryResponseDTO } from "#lib/dtos";
   import {
     anonymizeIncidentCause,
     anonymizeProbeId,
@@ -171,9 +172,7 @@
           },
         );
         if (res.ok) {
-          const data = (await res.json()) as {
-            incidents?: NormalizedIncident[];
-          };
+          const data = (await res.json()) as ProbeHistoryResponseDTO;
           if (!aborted && Array.isArray(data.incidents)) {
             serverIncidents = data.incidents;
           }

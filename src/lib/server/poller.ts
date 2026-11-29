@@ -1,5 +1,7 @@
 import type { MonitoringAdapter } from '#lib/types';
-import type { DashboardStore } from './store';
+import { toStoredIncident, toStoredProbe } from './mappers/index.ts';
+import type { DashboardService } from './services/dashboard';
+import { Temporal } from './utils/temporal.ts';
 
 /**
  * Cleanup function returned by startPolling to stop polling gracefully.
@@ -19,7 +21,7 @@ export type StopPolling = () => void;
  * @param store   In-memory store to update.
  * @returns       A stop() function to terminate polling.
  */
-export function startPolling(adapter: MonitoringAdapter, store: DashboardStore): StopPolling {
+export function startPolling(adapter: MonitoringAdapter, dashboard: DashboardService): StopPolling {
 	const intervalMs = adapter.getPollingInterval();
 	let isPolling = false;
 	let timer: ReturnType<typeof setInterval> | null = null;
@@ -37,14 +39,16 @@ export function startPolling(adapter: MonitoringAdapter, store: DashboardStore):
 
 		isPolling = true;
 		try {
-			const probes = await adapter.fetchProbes();
-			const delta = store.updateProbes(probes, adapter.name);
+			const rawProbes = await adapter.fetchProbes();
+			const now = Temporal.Now.instant();
+			const storedProbes = rawProbes.map((p) => toStoredProbe(p, now));
+			const delta = dashboard.updateProbes(storedProbes, adapter.name);
 			const changes = delta
 				? delta.changed.length + delta.newIncidents.length + delta.resolvedIncidentIds.length
 				: 0;
 
 			console.log(
-				`[Poller] Polled ${probes.length} probes, ${changes} changes - adapter: ${adapter.name}`
+				`[Poller] Polled ${rawProbes.length} probes, ${changes} changes - adapter: ${adapter.name}`
 			);
 		} catch (err) {
 			// Non-blocking: log error and preserve state
@@ -61,7 +65,8 @@ export function startPolling(adapter: MonitoringAdapter, store: DashboardStore):
 				new Date(Date.now() - 24 * 60 * 60 * 1000)
 			);
 			if (initialIncidents && initialIncidents.length > 0) {
-				store.loadInitialIncidents(initialIncidents);
+				const now = Temporal.Now.instant();
+				dashboard.loadInitialIncidents(initialIncidents.map((inc) => toStoredIncident(inc, now)));
 				console.log(
 					`[Poller] Loaded ${initialIncidents.length} initial incident(s) - adapter: ${adapter.name}`
 				);
@@ -111,9 +116,9 @@ export function startPolling(adapter: MonitoringAdapter, store: DashboardStore):
  */
 export function startMultiPolling(
 	adapters: MonitoringAdapter[],
-	store: DashboardStore
+	dashboard: DashboardService
 ): StopPolling {
-	const stoppers: StopPolling[] = adapters.map((adapter) => startPolling(adapter, store));
+	const stoppers: StopPolling[] = adapters.map((adapter) => startPolling(adapter, dashboard));
 
 	return function stopAll(): void {
 		for (const stop of stoppers) {

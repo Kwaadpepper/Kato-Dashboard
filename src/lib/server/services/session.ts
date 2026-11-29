@@ -1,8 +1,8 @@
-import crypto from 'node:crypto';
-import type { Session, SessionToken } from '#lib/types/session.type';
 import type { Cookies } from '@sveltejs/kit';
-import { authService } from './auth.ts';
+import { generateSessionToken, type Session } from '../../types/session.type.ts';
+import { sessionCookieRequest } from '../requests/session-cookie.ts';
 import { activeSessions } from '../stores/session.ts';
+import { authService } from './auth.ts';
 
 /**
  * Standardized session cookie name.
@@ -22,9 +22,9 @@ export class SessionService {
 	}
 
 	public getSessionFrom(cookies: Cookies, now = Date.now()): Session | null {
-		const token = cookies.get(SESSION_COOKIE_NAME);
-		if (!token) return null;
-		const session = activeSessions.get(token as SessionToken) ?? null;
+		const validation = sessionCookieRequest(cookies, SESSION_COOKIE_NAME);
+		if (!validation.ok) return null;
+		const session = activeSessions.get(validation.value.token) ?? null;
 		return this.isValidSession(session, now) ? session : null;
 	}
 
@@ -45,7 +45,7 @@ export class SessionService {
 			activeSessions.delete(oldest.value[0]);
 		}
 
-		const token = crypto.randomUUID() as SessionToken;
+		const token = generateSessionToken();
 		const expiresAt = new Date(now + SESSION_TTL_MS);
 		const session: Session = { token, expiresAt };
 
@@ -66,9 +66,9 @@ export class SessionService {
 	 * Invalidates the active session from the cookie and clears the cookie.
 	 */
 	public invalidateSession(cookies: Cookies): void {
-		const token = cookies.get(SESSION_COOKIE_NAME);
-		if (token) {
-			activeSessions.delete(token as SessionToken);
+		const validation = sessionCookieRequest(cookies, SESSION_COOKIE_NAME);
+		if (validation.ok) {
+			activeSessions.delete(validation.value.token);
 		}
 		cookies.delete(SESSION_COOKIE_NAME, { path: '/' });
 	}

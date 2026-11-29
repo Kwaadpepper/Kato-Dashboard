@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
-import type { MonitoringAdapter, NormalizedProbe } from '#lib/types';
+import type { MonitoringAdapter } from '#lib/types';
+import { toProbeId } from '../types/probe.type.ts';
 import {
     clearAdapters,
     getAdapterByName,
@@ -8,6 +9,7 @@ import {
     getAllAdapters,
     registerAdapter
 } from './adapter.ts';
+import { toStoredProbe } from './mappers/probe.mapper.ts';
 
 function createDummyAdapter(name: string, type?: string): MonitoringAdapter {
 	return {
@@ -48,7 +50,7 @@ describe('Adapter Registry', () => {
 		registerAdapter(mock);
 		registerAdapter(kuma);
 
-		assert.equal(getAdapterForProbe('unknown:999'), mock);
+		assert.equal(getAdapterForProbe(toProbeId('unknown', 999)), mock);
 	});
 
 	it('should resolve adapter for probe via probe.source in store', () => {
@@ -58,7 +60,7 @@ describe('Adapter Registry', () => {
 		registerAdapter(kuma1);
 		registerAdapter(robot);
 
-		const fakeProbe: NormalizedProbe = {
+		const fakeProbe = toStoredProbe({
 			id: 'custom:probe-1',
 			source: 'kuma_prod',
 			name: 'Test Probe',
@@ -70,13 +72,13 @@ describe('Adapter Registry', () => {
 			lastCheck: new Date().toISOString(),
 			group: null,
 			criticality: 'medium'
-		};
+		});
 
 		const mockStore = {
 			getProbe: (id: string) => (id === 'custom:probe-1' ? fakeProbe : undefined)
 		};
 
-		const resolved = getAdapterForProbe('custom:probe-1', mockStore);
+		const resolved = getAdapterForProbe(toProbeId('custom', 'probe-1'), mockStore);
 		assert.equal(resolved, kuma1);
 	});
 
@@ -87,8 +89,8 @@ describe('Adapter Registry', () => {
 		registerAdapter(kumaLan);
 		registerAdapter(robotMain);
 
-		assert.equal(getAdapterForProbe('kuma_lan:42'), kumaLan);
-		assert.equal(getAdapterForProbe('robot_main:108'), robotMain);
+		assert.equal(getAdapterForProbe(toProbeId('kuma_lan', 42)), kumaLan);
+		assert.equal(getAdapterForProbe(toProbeId('robot_main', 108)), robotMain);
 	});
 
 	it('should resolve legacy prefixes (ur, uk, mock)', () => {
@@ -100,9 +102,9 @@ describe('Adapter Registry', () => {
 		registerAdapter(robot);
 		registerAdapter(mock);
 
-		assert.equal(getAdapterForProbe('ur:12345'), robot);
-		assert.equal(getAdapterForProbe('uk:service_status'), kuma);
-		assert.equal(getAdapterForProbe('mock:1'), mock);
+		assert.equal(getAdapterForProbe(toProbeId('ur', 12345)), robot);
+		assert.equal(getAdapterForProbe(toProbeId('uk', 'service_status')), kuma);
+		assert.equal(getAdapterForProbe(toProbeId('mock', 1)), mock);
 	});
 
 	it('should resolve mock:3 to mock adapter even when probe.source is uptimerobot in multi-source demo mode', () => {
@@ -112,7 +114,7 @@ describe('Adapter Registry', () => {
 		registerAdapter(mock);
 		registerAdapter(robot);
 
-		const demoProbe: NormalizedProbe = {
+		const demoProbe = toStoredProbe({
 			id: 'mock:3',
 			source: 'uptimerobot',
 			name: 'Billing & Subscriptions',
@@ -124,12 +126,12 @@ describe('Adapter Registry', () => {
 			lastCheck: new Date().toISOString(),
 			group: 'APIs',
 			criticality: 'critical'
-		};
+		});
 
 		const mockStore = {
 			getProbe: (id: string) => (id === 'mock:3' ? demoProbe : undefined)
 		};
 
-		assert.equal(getAdapterForProbe('mock:3', mockStore), mock);
+		assert.equal(getAdapterForProbe(toProbeId('mock', 3), mockStore), mock);
 	});
 });

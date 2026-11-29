@@ -23,6 +23,10 @@ class SessionStore implements Iterable<[SessionToken, Session]> {
 		return this.activeSessions.has(token);
 	}
 
+	values(): IterableIterator<Session> {
+		return this.activeSessions.values();
+	}
+
 	get size(): number {
 		return this.activeSessions.size;
 	}

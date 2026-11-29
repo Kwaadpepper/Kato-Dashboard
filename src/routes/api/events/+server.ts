@@ -1,16 +1,19 @@
+import type { SSEEventDTO } from '#lib/dtos';
+import {
+	toApiErrorDTO,
+	toDashboardDeltaDTO,
+	toDashboardStateDTO,
+	toHeartbeatDTO
+} from '#lib/server/mappers';
 import { authService } from '#lib/server/services/auth';
+import { dashboardService } from '#lib/server/services/dashboard';
 import { sessionService } from '#lib/server/services/session';
-import { store } from '#lib/server/store';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = ({ cookies, request }) => {
-
 	if (authService.isEnabled() && !sessionService.hasActiveSession(cookies)) {
-		return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-			status: 401,
-			headers: { 'Content-Type': 'application/json' }
-		});
-    }
+		return Response.json(toApiErrorDTO('Unauthorized'), { status: 401 });
+	}
 
 	let unsubscribe: (() => void) | null = null;
 	let heartbeatInterval: ReturnType<typeof setInterval> | null = null;
@@ -71,7 +74,10 @@ export const GET: RequestHandler = ({ cookies, request }) => {
 
 			const encoder = new TextEncoder();
 
-			const sendEvent = (event: string, data: unknown) => {
+			const sendEvent = <T extends SSEEventDTO['type']>(
+				event: T,
+				data: Extract<SSEEventDTO, { type: T }>['data']
+			) => {
 				if (isCleanedUp) return;
 				try {
 					const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
@@ -82,17 +88,17 @@ export const GET: RequestHandler = ({ cookies, request }) => {
 				}
 			};
 
-			// 1. Immediate initial snapshot delivery (DashboardState)
-			sendEvent('init', store.getState());
+			// 1. Immediate initial snapshot delivery (Domain -> DashboardStateDTO)
+			sendEvent('init', toDashboardStateDTO(dashboardService.getState()));
 
-			// 2. Subscribe to store for delta updates
-			unsubscribe = store.subscribe((delta) => {
-				sendEvent('update', delta);
+			// 2. Subscribe to dashboardService for domain delta updates (Domain -> DashboardDeltaDTO)
+			unsubscribe = dashboardService.subscribe((delta) => {
+				sendEvent('update', toDashboardDeltaDTO(delta));
 			});
 
-			// 3. Periodic heartbeat to keep TCP connection alive (avoids gateway timeouts)
+			// 3. Periodic heartbeat to keep TCP connection alive (HeartbeatDTO)
 			heartbeatInterval = setInterval(() => {
-				sendEvent('heartbeat', { timestamp: new Date().toISOString() });
+				sendEvent('heartbeat', toHeartbeatDTO());
 			}, 15_000);
 		},
 		cancel() {

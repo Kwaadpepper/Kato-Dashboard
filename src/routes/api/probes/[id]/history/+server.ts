@@ -1,112 +1,74 @@
+
+import type { IncidentDTO } from '#lib/dtos';
 import { getAdapterForProbe } from '#lib/server/adapter';
+import {
+	toApiErrorDTO,
+	toProbeHistoryResponseDTO,
+	toStoredIncident
+} from '#lib/server/mappers';
+import { getProbeHistoryRequest } from '#lib/server/requests/get-probe-history';
 import { authService } from '#lib/server/services/auth';
+import { dashboardService } from '#lib/server/services/dashboard';
 import { sessionService } from '#lib/server/services/session';
-import { store } from '#lib/server/store';
-import type { NormalizedIncident } from '#lib/types';
+import { historyStore } from '#lib/server/stores/history';
+import { Temporal } from '#lib/server/utils/temporal';
+import type { StoredIncident } from '#lib/types/incident.type';
 import type { RequestHandler } from './$types';
-
-/** Memory cache TTL (2 minutes in ms) to preserve API call quotas */
-const CACHE_TTL_MS = 2 * 60 * 1000;
-
-/** Upper bound on cached probe histories to prevent unbounded RAM growth */
-const MAX_CACHE_ENTRIES = 500;
-
-interface CachedEntry {
-	timestamp: number;
-	incidents: NormalizedIncident[];
-}
-
-/** In-memory cache of individual histories by probe ID */
-const historyCache = new Map<string, CachedEntry>();
-
 /**
- * Purges expired cache entries and enforces the maximum cache size (FIFO eviction).
+ * GET handler for fetching probe history.
+ * Returns a ProbeHistoryResponseDTO from HistoryStore cache, the adapter, or DashboardService.
+ * Requires authentication if enabled.
  */
-function setCachedHistory(probeId: string, incidents: NormalizedIncident[], now: number): void {
-	for (const [key, entry] of historyCache) {
-		if (now - entry.timestamp >= CACHE_TTL_MS) {
-			historyCache.delete(key);
-		}
-	}
-
-	if (historyCache.has(probeId)) {
-		historyCache.delete(probeId);
-	}
-
-	while (historyCache.size >= MAX_CACHE_ENTRIES) {
-		const oldestKey = historyCache.keys().next().value;
-		if (oldestKey === undefined) break;
-		historyCache.delete(oldestKey);
-	}
-
-	historyCache.set(probeId, {
-		timestamp: now,
-		incidents
-	});
-}
-
 export const GET: RequestHandler = async ({ params, cookies }) => {
-
 	if (authService.isEnabled() && !sessionService.hasActiveSession(cookies)) {
-		return Response.json({ error: 'Unauthorized' }, { status: 401 });
+		return Response.json(toApiErrorDTO('Unauthorized'), { status: 401 });
 	}
 
-	const probeId = params.id;
-	if (!probeId) {
-		return Response.json({ error: 'Missing probe ID' }, { status: 400 });
+	const validation = getProbeHistoryRequest(params);
+	if (!validation.ok) {
+		return Response.json(toApiErrorDTO('Invalid probe ID', validation.error), { status: 400 });
 	}
 
-	const now = Date.now();
+	const probeId = validation.value.id;
+	const now = Temporal.Now.instant();
 
-	// 1. Check memory cache
-	const cached = historyCache.get(probeId);
+	// 1. Check HistoryStore cache
+	const cached = historyStore.get(probeId, now);
 	if (cached) {
-		if (now - cached.timestamp < CACHE_TTL_MS) {
-			return Response.json({
-				probeId,
-				source: 'cache',
-				incidents: cached.incidents
-			});
-		}
-		historyCache.delete(probeId);
+		return Response.json(toProbeHistoryResponseDTO(probeId, 'cache', cached));
 	}
 
-	let incidents: NormalizedIncident[] = [];
-	const adapter = getAdapterForProbe(probeId, store);
+	let adapterIncidents: IncidentDTO[] = [];
+	const adapter = getAdapterForProbe(probeId, dashboardService);
 
 	// 2. Query adapter if unit history method is available
 	if (adapter && typeof adapter.fetchProbeHistory === 'function') {
 		try {
-			incidents = await adapter.fetchProbeHistory(probeId);
+			adapterIncidents = await adapter.fetchProbeHistory(probeId);
 		} catch (err) {
 			console.warn(`[API History] Error fetching history for ${probeId}:`, err);
 		}
 	}
 
-	// 3. Fallback to RAM store incidents
-	if (!incidents || incidents.length === 0) {
-		incidents = store.getIncidents().filter((i) => i.probeId === probeId);
-	} else {
-		// Merge live store incidents if any
-		const storeMatches = store.getIncidents().filter((i) => i.probeId === probeId);
-		const map = new Map<string, NormalizedIncident>();
-		for (const inc of storeMatches) {
-			map.set(inc.id, inc);
-		}
-		for (const inc of incidents) {
-			map.set(inc.id, inc);
-		}
-		incidents = Array.from(map.values()).sort(
-			(a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()
-		);
+	// 3. Fallback / merge with live domain incidents from DashboardService
+	const liveMatches = dashboardService.getIncidents().filter((i) => i.probeId === probeId);
+	const mergedMap = new Map<string, StoredIncident>();
+	for (const stored of liveMatches) {
+		mergedMap.set(stored.id, stored);
+	}
+	for (const inc of adapterIncidents) {
+		const stored = toStoredIncident(inc, now);
+		mergedMap.set(stored.id, stored);
 	}
 
-	// 4. Cache in memory (bounded + TTL-pruned)
-	setCachedHistory(probeId, incidents, now);
+	const storedIncidents = Array.from(mergedMap.values()).sort(
+		(a, b) => b.startedAt.epochMilliseconds - a.startedAt.epochMilliseconds
+	);
 
-	return Response.json({
-		probeId,
-		source: adapter?.name ?? 'store',
-		incidents
-	});
+	// 4. Cache in HistoryStore (bounded + TTL-pruned, stored as Temporal domain objects)
+	historyStore.set(probeId, storedIncidents, now);
+
+	return Response.json(
+		toProbeHistoryResponseDTO(probeId, adapter?.name ?? 'store', storedIncidents)
+	);
 };

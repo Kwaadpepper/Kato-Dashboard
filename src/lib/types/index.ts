@@ -2,109 +2,44 @@
 // LOCALIZATION & I18N
 // ============================================================================
 
+import type {
+	DashboardDeltaDTO,
+	DashboardStateDTO,
+	SSEEventDTO
+} from '../dtos/dashboard.dto.ts';
+import type { IncidentDTO } from '../dtos/incident.dto.ts';
+import type { ProbeDTO } from '../dtos/probe.dto.ts';
+
+export type {
+	DashboardDomainDelta,
+	DashboardSnapshot
+} from './dashboard.type.ts';
+export type {
+	IncidentId,
+	IncidentType,
+	StoredIncident
+} from './incident.type.ts';
+export type {
+	Criticality,
+	ProbeEventId,
+	ProbeId,
+	ProbeResponseTime,
+	ProbeSource,
+	ProbeStatus,
+	ProbeStatusEvent,
+	StoredProbe,
+	UptimePercentage
+} from './probe.type.ts';
+export type { NormalizedSource, SourceId } from './source.type.ts';
+
+/** Legacy wire-type aliases for existing UI/adapter imports */
+export type NormalizedProbe = ProbeDTO;
+export type NormalizedIncident = IncidentDTO;
+
 /**
  * Languages supported by the Kato application.
  */
 export type SupportedLocale = 'en' | 'fr';
-
-// ============================================================================
-// STATUS & CRITICALITY
-// ============================================================================
-
-/**
- * The 6 possible operational statuses of a monitored probe.
- * - `up`: Operational service, checks passing.
- * - `down`: Service completely unreachable (high priority alert).
- * - `degraded`: High response time or intermittent failures.
- * - `paused`: Monitoring deliberately paused.
- * - `pending`: Probe registered, first health check pending.
- * - `maintenance`: Scheduled maintenance work in progress.
- */
-export type ProbeStatus = 'up' | 'down' | 'degraded' | 'paused' | 'pending' | 'maintenance';
-
-/**
- * Operational criticality levels for a probe.
- * Drives smart sort ordering and alert dispatch priority.
- * - `critical`: Mission-critical component (e.g. core API, payment gateway).
- * - `high`: Primary user-facing service with significant impact.
- * - `medium`: Supporting service or service with redundancy.
- * - `low`: Internal tool or non-critical background worker.
- */
-export type Criticality = 'critical' | 'high' | 'medium' | 'low';
-
-// ============================================================================
-// NORMALIZED DATA MODEL (Vendor-agnostic)
-// ============================================================================
-
-/**
- * Normalized probe - unified data model regardless of monitoring provider.
- */
-export interface NormalizedProbe {
-  /** Unique ID prefixed with provider name (e.g. "ur:12345", "mock:1") */
-  id: string;
-  /** Provider identifier ("uptimerobot" | "mock" | custom) */
-  source: string;
-  /** Human-readable probe name */
-  name: string;
-  /** Monitored URL or IP address */
-  url: string;
-  /** Current operational status */
-  status: ProbeStatus;
-  /** Latest response time in milliseconds, null if unavailable */
-  responseTime: number | null;
-  /** Calculated 24h uptime percentage (0-100), null if unavailable */
-  uptime24h: number | null;
-  /** Calculated 7d uptime percentage (0-100), null if unavailable */
-  uptime7d: number | null;
-  /** Timestamp of the last health check (ISO 8601 UTC) */
-  lastCheck: string;
-  /** Logical group or classification tag (null if uncategorized) */
-  group: string | null;
-  /** Operational criticality level */
-  criticality: Criticality;
-  /** ISO 8601 timestamp marking outage start when status is 'down' */
-  downSince?: string;
-}
-
-/**
- * Normalized incident representing service outage or degradation.
- */
-export interface NormalizedIncident {
-  /** Unique incident ID (e.g. "inc:ur:7849102:1726738800") */
-  id: string;
-  /** Target probe ID (references NormalizedProbe.id) */
-  probeId: string;
-  /** Probe name for direct display without joining records */
-  probeName: string;
-  /** Incident category ('down' for total outage, 'degraded' for instability) */
-  type: 'down' | 'degraded';
-  /** Incident start timestamp (ISO 8601) */
-  startedAt: string;
-  /** Incident resolution timestamp (ISO 8601), null if still active */
-  resolvedAt: string | null;
-  /** Interruption duration in seconds, null while incident is ongoing */
-  duration: number | null;
-  /** Diagnostic cause or error details (HTTP status, error message), optional */
-  cause?: string;
-}
-
-/**
- * Chronological probe status transition event (UP, DOWN, DEGRADED).
- */
-export interface ProbeStatusEvent {
-  /** Event identifier */
-  id: string;
-  /** Captured operational status */
-  status: ProbeStatus;
-  /** Event occurrence timestamp (ISO 8601) */
-  timestamp: string;
-  /** Resolution timestamp if applicable */
-  resolvedAt?: string | null;
-  /** Incident duration in seconds if applicable */
-  duration?: number | null;
-  /** Diagnostic cause (e.g. "HTTP 503", "Timeout"), optional */
-  cause?: string;
-}
 
 /**
  * Hourly slot for the 24-hour availability history bar.
@@ -127,57 +62,17 @@ export interface UptimeBarSlot {
 }
 
 // ============================================================================
-// DASHBOARD STATE
+// DASHBOARD STATE & REALTIME PROTOCOL ALIASES
 // ============================================================================
 
-/**
- * Full dashboard state snapshot pushed during initial SSE handshake.
- */
-export interface DashboardState {
-  /** Complete list of monitored probes */
-  probes: NormalizedProbe[];
-  /** Active and recent incidents (sliding 24h window) */
-  incidents: NormalizedIncident[];
-  /** Last update timestamp (ISO 8601) */
-  lastUpdate: string;
-  /** Active provider source name */
-  source: string;
-  /** Default client configuration served by the BFF server */
-  defaultSettings?: ClientDefaultSettings;
-}
+/** Full dashboard state snapshot pushed during initial SSE handshake. */
+export type DashboardState = DashboardStateDTO;
 
-/**
- * State delta broadcast over SSE on data changes.
- */
-export interface DashboardDelta {
-  /** Probes with modified status or metrics */
-  changed: NormalizedProbe[];
-  /** IDs of probes that have been removed/deleted from the monitoring provider */
-  removedProbeIds?: string[];
-  /** Newly opened incidents */
-  newIncidents: NormalizedIncident[];
-  /** IDs of incidents that have been resolved */
-  resolvedIncidentIds: string[];
-  /** Update event timestamp (ISO 8601) */
-  timestamp: string;
-}
+/** State delta broadcast over SSE on data changes. */
+export type DashboardDelta = DashboardDeltaDTO;
 
-// ============================================================================
-// REALTIME PROTOCOL (Server-Sent Events)
-// ============================================================================
-
-/**
- * Event names transported over the SSE connection.
- */
-export type SSEEventType = 'init' | 'update' | 'heartbeat';
-
-/**
- * Discriminated union of SSE events.
- */
-export type SSEEvent =
-  | { type: 'init'; data: DashboardState }
-  | { type: 'update'; data: DashboardDelta }
-  | { type: 'heartbeat'; data: { timestamp: string } };
+/** Discriminated union of SSE events. */
+export type SSEEvent = SSEEventDTO;
 
 // ============================================================================
 // MONITORING ADAPTER CONTRACT & INSTANCE CONFIGURATIONS
@@ -255,13 +150,13 @@ export interface MonitoringAdapter {
   /** Initializes the adapter with provider configuration */
   initialize(config: AdapterConfig): Promise<void>;
   /** Fetches all probes mapped to the normalized data model */
-  fetchProbes(): Promise<NormalizedProbe[]>;
+  fetchProbes(): Promise<ProbeDTO[]>;
   /** Fetches incidents occurring since a given timestamp */
-  fetchIncidents(since: Date): Promise<NormalizedIncident[]>;
+  fetchIncidents(since: Date): Promise<IncidentDTO[]>;
   /** Returns the recommended polling interval in milliseconds */
   getPollingInterval(): number;
   /** Optional probe-level history fetcher for detailed view */
-  fetchProbeHistory?(probeId: string): Promise<NormalizedIncident[]>;
+  fetchProbeHistory?(probeId: string): Promise<IncidentDTO[]>;
 }
 
 // ============================================================================

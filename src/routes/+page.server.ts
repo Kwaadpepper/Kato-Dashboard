@@ -1,13 +1,15 @@
-import { store } from '#lib/server/store';
+import type { DashboardPageDataDTO } from '#lib/dtos';
+import { toDashboardStateDTO } from '#lib/server/mappers';
+import { dashboardService } from '#lib/server/services/dashboard';
 import type { PageServerLoad } from './$types';
 
 /**
  * SSR load function for the dashboard.
- * Retrieves initial snapshot from in-memory store at server-render time
- * to hydrate the client UI immediately before SSE connection is established.
+ * Retrieves the domain snapshot from DashboardService and maps it to a DashboardStateDTO
+ * for SSR hydration before the SSE connection is established.
  */
-export const load: PageServerLoad = () => {
+export const load: PageServerLoad = (): DashboardPageDataDTO => {
 	return {
-		initialState: store.getState()
+		initialState: toDashboardStateDTO(dashboardService.getState())
 	};
 };

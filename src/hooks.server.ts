@@ -2,9 +2,10 @@ import { clearAdapters, registerAdapter, setActiveAdapter } from '#lib/server/ad
 import { createAndInitAdapter } from '#lib/server/adapters/factory';
 import { authService } from '#lib/server/services/auth';
 import { loadAdaptersConfig } from '#lib/server/config';
+import { toApiErrorDTO } from '#lib/server/mappers';
 import { startMultiPolling, type StopPolling } from '#lib/server/poller';
+import { dashboardService } from '#lib/server/services/dashboard';
 import { sessionService } from '#lib/server/services/session';
-import { store } from '#lib/server/store';
 import type { MonitoringAdapter } from '#lib/types';
 import { redirect } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
@@ -55,7 +56,7 @@ async function bootstrap(): Promise<void> {
 	setActiveAdapter(initializedAdapters[0]);
 
 	// Start independent background pollers and retain stopper to avoid duplicate intervals on reload
-	katoGlobal.__katoStopPolling = startMultiPolling(initializedAdapters, store);
+	katoGlobal.__katoStopPolling = startMultiPolling(initializedAdapters, dashboardService);
 	console.log(`[Kato] Multi-polling active for ${initializedAdapters.length} adapter(s).`);
 }
 
@@ -95,10 +96,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 
 	if (!authenticated) {
 		if (pathname.startsWith('/api/')) {
-			return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-				status: 401,
-				headers: { 'Content-Type': 'application/json' }
-			});
+			return Response.json(toApiErrorDTO('Unauthorized'), { status: 401 });
 		}
 		throw redirect(303, '/login');
 	}

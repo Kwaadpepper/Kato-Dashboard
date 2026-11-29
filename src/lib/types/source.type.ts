@@ -1,0 +1,21 @@
+import * as z from 'zod';
+
+/** Active monitoring source identifier (e.g. "uptimerobot", "kuma_prod", "mock") */
+export type SourceId = string & { readonly __brand: unique symbol };
+
+export const sourceIdSchema = z
+	.string()
+	.trim()
+	.min(1)
+	.refine((_): _ is SourceId => true);
+
+export interface NormalizedSource {
+	id: SourceId;
+	name: string;
+	description?: string;
+}
+
+/** Brands a source identifier string as SourceId. */
+export function toSourceId(name: string): SourceId {
+	return sourceIdSchema.parse(name);
+}

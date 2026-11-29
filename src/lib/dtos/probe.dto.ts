@@ -1,0 +1,26 @@
+import type {
+	Criticality,
+	ProbeResponseTime,
+	ProbeSource,
+	ProbeStatus,
+	UptimePercentage
+} from '../types/probe.type.ts';
+
+/**
+ * Wire DTO for a monitoring probe sent from server to client
+ * (SSR hydration, SSE `init` / `update`).
+ */
+export interface ProbeDTO {
+	id: string;
+	source: ProbeSource;
+	name: string;
+	url: string;
+	status: ProbeStatus;
+	responseTime: ProbeResponseTime | null;
+	uptime24h: UptimePercentage | null;
+	uptime7d: UptimePercentage | null;
+	lastCheck: string;
+	group: string | null;
+	criticality: Criticality;
+	downSince?: string;
+}

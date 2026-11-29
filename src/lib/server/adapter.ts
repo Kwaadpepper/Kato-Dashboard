@@ -1,5 +1,5 @@
-import type { MonitoringAdapter } from '#lib/types';
-import type { DashboardStore } from './store';
+import type { MonitoringAdapter, ProbeId } from '#lib/types';
+import type { DashboardService } from './services/dashboard';
 
 const adapterRegistry: Map<string, MonitoringAdapter> = new Map();
 let activeAdapter: MonitoringAdapter | null = null;
@@ -56,8 +56,8 @@ export function getAllAdapters(): MonitoringAdapter[] {
  * 4. Fallback: return activeAdapter.
  */
 export function getAdapterForProbe(
-	probeId: string,
-	store?: Pick<DashboardStore, 'getProbe'>
+	probeId: ProbeId,
+	dashboard?: Pick<DashboardService, 'getProbe'>
 ): MonitoringAdapter | null {
 	const colonIndex = probeId.indexOf(':');
 
@@ -69,8 +69,8 @@ export function getAdapterForProbe(
 	}
 
 	// 2. Store lookup: Check probe.source in the store
-	if (store && typeof store.getProbe === 'function') {
-		const probe = store.getProbe(probeId);
+	if (dashboard && typeof dashboard.getProbe === 'function') {
+		const probe = dashboard.getProbe(probeId);
 		if (probe?.source) {
 			const direct = adapterRegistry.get(probe.source);
 			if (direct) return direct;

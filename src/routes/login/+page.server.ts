@@ -1,3 +1,5 @@
+import { toLoginActionErrorDTO } from '#lib/server/mappers';
+import { loginRequest } from '#lib/server/requests/login';
 import { authService } from '#lib/server/services/auth';
 import { sessionService } from '#lib/server/services/session';
 import { fail, redirect } from '@sveltejs/kit';
@@ -25,18 +27,15 @@ export const load: PageServerLoad = ({ cookies }) => {
  */
 export const actions: Actions = {
 	default: async ({ request, cookies, url }) => {
-		const formData = await request.formData();
-		const password = formData.get('password');
-
-		if (typeof password !== 'string' || !password) {
-			return fail(400, { error: true });
+		const validation = loginRequest(await request.formData());
+		if (!validation.ok) {
+			return fail(400, toLoginActionErrorDTO(validation.error));
 		}
 
-		if (!authService.verifyConfiguredPassword(password)) {
-			return fail(400, { error: true });
+		if (!authService.verifyConfiguredPassword(validation.value.password)) {
+			return fail(400, toLoginActionErrorDTO());
 		}
 
-		// Create session in memory and write HTTP-Only session cookie
 		sessionService.createSession(cookies, url, request.headers);
 
 		throw redirect(303, '/');

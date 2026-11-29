@@ -1,10 +1,14 @@
-import type { DashboardDelta, DashboardState } from '#lib/types';
+import type {
+	DashboardDeltaDTO,
+	DashboardStateDTO,
+	HeartbeatDTO
+} from '#lib/dtos';
 
 export type ConnectionStatus = 'connected' | 'disconnected' | 'reconnecting';
 
-type OnInitCallback = (state: DashboardState) => void;
-type OnUpdateCallback = (delta: DashboardDelta) => void;
-type OnHeartbeatCallback = (data: { timestamp: string }) => void;
+type OnInitCallback = (state: DashboardStateDTO) => void;
+type OnUpdateCallback = (delta: DashboardDeltaDTO) => void;
+type OnHeartbeatCallback = (data: HeartbeatDTO) => void;
 type OnStatusCallback = (status: ConnectionStatus) => void;
 
 /**
@@ -49,7 +53,7 @@ export function connectSSE(
 
 			eventSource.addEventListener('init', (event: MessageEvent) => {
 				try {
-					const data = JSON.parse(event.data) as DashboardState;
+					const data = JSON.parse(event.data) as DashboardStateDTO;
 					resetBackoff();
 					onStatusChange?.('connected');
 					onInit(data);
@@ -60,7 +64,7 @@ export function connectSSE(
 
 			eventSource.addEventListener('update', (event: MessageEvent) => {
 				try {
-					const data = JSON.parse(event.data) as DashboardDelta;
+					const data = JSON.parse(event.data) as DashboardDeltaDTO;
 					resetBackoff();
 					onStatusChange?.('connected');
 					onUpdate(data);
@@ -71,7 +75,7 @@ export function connectSSE(
 
 			eventSource.addEventListener('heartbeat', (event: MessageEvent) => {
 				try {
-					const data = JSON.parse(event.data) as { timestamp: string };
+					const data = JSON.parse(event.data) as HeartbeatDTO;
 					resetBackoff();
 					onStatusChange?.('connected');
 					if (onHeartbeat) {
