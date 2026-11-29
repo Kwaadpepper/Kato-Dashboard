@@ -1,11 +1,12 @@
 import type { AdapterConfig } from '../../types/index.ts';
 import {
-	toProbeId,
-	type ProbeId,
-	type ProbeStatus,
-	type ProbeType,
-	type StoredProbe
+    toProbeId,
+    type ProbeId,
+    type ProbeStatus,
+    type ProbeType,
+    type StoredProbe
 } from '../../types/probe.type.ts';
+import type { Logger } from '../services/logger.ts';
 import { Temporal } from '../utils/temporal.ts';
 import { BaseMonitoringAdapter, type RequestError } from './base.adapter.ts';
 
@@ -34,8 +35,8 @@ export class UptimeKumaAdapter extends BaseMonitoringAdapter {
 		return 'uptimekuma';
 	}
 
-	constructor(name = 'uptimekuma') {
-		super(name);
+	constructor(logger: Logger, name: string) {
+		super(name, logger.withContext('UptimeKuma'));
 	}
 
 	async initialize(config: AdapterConfig): Promise<void> {
@@ -51,14 +52,14 @@ export class UptimeKumaAdapter extends BaseMonitoringAdapter {
 		try {
 			const text = await this.fetchMetricsText();
 			const statuses = this.parseMetricLines(text, 'monitor_status');
-			console.log(
-				`[UptimeKuma] Connected to ${baseUrl}. Monitors found: ${Object.keys(statuses).length}`
+			this.logger.info(
+				`Connected to ${baseUrl}. Monitors found: ${Object.keys(statuses).length}`
 			);
 		} catch (err: unknown) {
 			const reqErr = err as RequestError;
 			if (reqErr?.isAuthError) return;
-			console.warn(
-				'[UptimeKuma] Warning during initial validation:',
+			this.logger.warn(
+				'Warning during initial validation:',
 				reqErr?.message || String(err)
 			);
 		}
@@ -110,10 +111,10 @@ export class UptimeKumaAdapter extends BaseMonitoringAdapter {
 		} catch (err: unknown) {
 			const reqErr = err as RequestError;
 			if (reqErr?.isTimeout) {
-				console.warn('[UptimeKuma] Timeout reached during polling, preserving last known state.');
+				this.logger.warn('Timeout reached during polling, preserving last known state.');
 			} else {
-				console.warn(
-					'[UptimeKuma] Network down or API error, preserving last known state:',
+				this.logger.warn(
+					'Network down or API error, preserving last known state:',
 					reqErr?.message || String(err)
 				);
 			}
@@ -156,7 +157,6 @@ export class UptimeKumaAdapter extends BaseMonitoringAdapter {
 
 		const response = await this.fetchWithTimeout(`${this.baseUrl}/metrics`, {
 			headers,
-			logTag: 'UptimeKuma',
 			authErrorStatuses: [401, 403],
 			authErrorMessage: 'Unauthorized - check UPTIME_KUMA_API_KEY.'
 		});

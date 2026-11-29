@@ -1,4 +1,5 @@
 import type { AdapterInstanceConfig, MonitoringAdapter } from '#lib/types';
+import { logger } from '../services/logger';
 import { MockAdapter } from './mock.adapter';
 import { UptimeKumaAdapter } from './uptime-kuma.adapter';
 import { UptimeRobotAdapter } from './uptime-robot.adapter';
@@ -23,7 +24,7 @@ export async function createAndInitAdapter(
 		}
 
 		case 'uptimerobot': {
-			const adapter = new UptimeRobotAdapter(config.id);
+			const adapter = new UptimeRobotAdapter(logger, config.id);
 			await adapter.initialize({
 				apiKey: config.apiKey,
 				pollInterval: config.pollInterval ?? 30000
@@ -32,7 +33,7 @@ export async function createAndInitAdapter(
 		}
 
 		case 'uptimekuma': {
-			const adapter = new UptimeKumaAdapter(config.id);
+			const adapter = new UptimeKumaAdapter(logger, config.id);
 			await adapter.initialize({
 				baseUrl: config.baseUrl,
 				apiKey: config.apiKey ?? '',

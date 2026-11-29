@@ -11,6 +11,7 @@ import { IncidentStore, incidentStore } from '../stores/incident.ts';
 import { ProbeStore, probeStore } from '../stores/probe.ts';
 import { SourceStore, sourceStore } from '../stores/source.ts';
 import { Temporal } from '../utils/temporal.ts';
+import { logger, type Logger } from './logger.ts';
 
 /** Rolling window duration for keeping resolved incidents in RAM (24h in ms) */
 const INCIDENT_ROLLING_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -31,6 +32,7 @@ export class DashboardService {
 	private readonly probes: ProbeStore;
 	private readonly incidents: IncidentStore;
 	private readonly sources: SourceStore;
+	private readonly logger: Logger;
 
 	/** Timestamp of last update */
 	private lastUpdate: Temporal.Instant = Temporal.Now.instant();
@@ -41,11 +43,13 @@ export class DashboardService {
 	constructor(
 		probes: ProbeStore = probeStore,
 		incidents: IncidentStore = incidentStore,
-		sources: SourceStore = sourceStore
+		sources: SourceStore = sourceStore,
+		log: Logger = logger
 	) {
 		this.probes = probes;
 		this.incidents = incidents;
 		this.sources = sources;
+		this.logger = log.withContext('DashboardService');
 	}
 
 	// ============================================================================
@@ -306,7 +310,7 @@ export class DashboardService {
 			try {
 				cb(delta);
 			} catch (err) {
-				console.error('[DashboardService] Error in subscriber callback:', err);
+				this.logger.error('Error in subscriber callback:', err);
 			}
 		}
 	}

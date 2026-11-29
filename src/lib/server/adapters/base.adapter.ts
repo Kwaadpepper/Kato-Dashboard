@@ -1,10 +1,11 @@
-import type { AdapterConfig, MonitoringAdapter } from '../../types/index.ts';
 import {
-	toIncidentId,
-	type IncidentId,
-	type StoredIncident
+    toIncidentId,
+    type IncidentId,
+    type StoredIncident
 } from '../../types/incident.type.ts';
+import type { AdapterConfig, MonitoringAdapter } from '../../types/index.ts';
 import type { ProbeId, ProbeStatus, ProbeType, StoredProbe } from '../../types/probe.type.ts';
+import type { Logger } from '../services/logger.ts';
 import { Temporal } from '../utils/temporal.ts';
 
 export interface ActiveIncidentInfo {
@@ -23,7 +24,6 @@ export interface HttpFetchOptions {
 	headers?: Record<string, string>;
 	timeoutMs?: number;
 	maxRetries?: number;
-	logTag: string;
 	authErrorStatuses?: number[];
 	authErrorMessage?: string;
 	backoff429DelaysMs?: number[];
@@ -47,8 +47,11 @@ export abstract class BaseMonitoringAdapter implements MonitoringAdapter {
 	private static readonly INCIDENT_RETENTION_MS = 24 * 60 * 60 * 1000;
 	private static readonly MAX_RESOLVED_INCIDENTS = 1000;
 
-	constructor(name: string) {
+	protected readonly logger: Logger;
+
+	constructor(name: string, logger: Logger) {
 		this.name = name;
+		this.logger = logger;
 	}
 
 	protected abstract get defaultPrefix(): string;
@@ -248,7 +251,7 @@ export abstract class BaseMonitoringAdapter implements MonitoringAdapter {
 
 			if (authStatuses.includes(response.status)) {
 				const msg = options.authErrorMessage ?? `Unauthorized (${response.status})`;
-				console.error(`[${options.logTag}] ${msg}`);
+				this.logger.error(msg);
 				const err = new Error(msg) as RequestError;
 				err.status = response.status;
 				err.isAuthError = true;
@@ -257,15 +260,15 @@ export abstract class BaseMonitoringAdapter implements MonitoringAdapter {
 
 			if (response.status === 429 && options.backoff429DelaysMs) {
 				const maxAttempts = options.backoff429DelaysMs.length;
-				console.warn(
-					`[${options.logTag}] Rate limit 429 received on ${url}. Attempt ${attempt}/${maxAttempts}`
+				this.logger.warn(
+					`Rate limit 429 received on ${url}. Attempt ${attempt}/${maxAttempts}`
 				);
 				if (attempt <= maxAttempts) {
 					const delay =
 						options.backoff429DelaysMs[attempt - 1] ??
 						options.backoff429DelaysMs[maxAttempts - 1];
-					console.warn(
-						`[${options.logTag}] Exponential backoff: waiting ${delay / 1000}s before retrying...`
+					this.logger.warn(
+						`Exponential backoff: waiting ${delay / 1000}s before retrying...`
 					);
 					await new Promise((resolve) => setTimeout(resolve, delay));
 					return this.fetchWithTimeout(url, options, attempt + 1);
@@ -294,13 +297,13 @@ export abstract class BaseMonitoringAdapter implements MonitoringAdapter {
 
 			if (reqErr?.name === 'AbortError' || controller.signal.aborted) {
 				if (attempt <= maxRetries) {
-					console.warn(
-						`[${options.logTag}] Timeout (>${timeoutMs / 1000}s) reached on ${url}. Retrying (${attempt}/${maxRetries})...`
+					this.logger.warn(
+						`Timeout (>${timeoutMs / 1000}s) reached on ${url}. Retrying (${attempt}/${maxRetries})...`
 					);
 					return this.fetchWithTimeout(url, options, attempt + 1);
 				}
-				console.warn(
-					`[${options.logTag}] Consecutive timeout (>${timeoutMs / 1000}s) on ${url}. Request skipped.`
+				this.logger.warn(
+					`Consecutive timeout (>${timeoutMs / 1000}s) on ${url}. Request skipped.`
 				);
 				const timeoutErr = new Error(`Timeout >${timeoutMs / 1000}s`) as RequestError;
 				timeoutErr.isTimeout = true;

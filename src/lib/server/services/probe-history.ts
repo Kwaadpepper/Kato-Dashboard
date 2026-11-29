@@ -4,6 +4,7 @@ import { HistoryStore, historyStore } from '../stores/history.ts';
 import { Temporal } from '../utils/temporal.ts';
 import { AdapterService, adapterService } from './adapter.ts';
 import { DashboardService, dashboardService } from './dashboard.ts';
+import { logger, type Logger } from './logger.ts';
 
 /**
  * Pure domain service orchestrating per-probe 24h incident history lookup:
@@ -13,15 +14,18 @@ export class ProbeHistoryService {
 	private readonly history: HistoryStore;
 	private readonly dashboard: DashboardService;
 	private readonly adapters: Pick<AdapterService, 'getForProbe'>;
+	private readonly logger: Logger;
 
 	constructor(
 		history: HistoryStore = historyStore,
 		dashboard: DashboardService = dashboardService,
-		adapters: Pick<AdapterService, 'getForProbe'> = adapterService
+		adapters: Pick<AdapterService, 'getForProbe'> = adapterService,
+		log: Logger = logger
 	) {
 		this.history = history;
 		this.dashboard = dashboard;
 		this.adapters = adapters;
+		this.logger = log.withContext('ProbeHistoryService');
 	}
 
 	async getHistory(
@@ -46,7 +50,7 @@ export class ProbeHistoryService {
 			try {
 				adapterIncidents = await adapter.fetchProbeHistory(probeId);
 			} catch (err) {
-				console.warn(`[ProbeHistoryService] Error fetching history for ${probeId}:`, err);
+				this.logger.warn(`Error fetching history for ${probeId}:`, err);
 			}
 		}
 

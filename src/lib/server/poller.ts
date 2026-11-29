@@ -1,5 +1,6 @@
 import type { MonitoringAdapter } from '#lib/types';
 import type { DashboardService } from './services/dashboard';
+import { logger, type Logger } from './services/logger.ts';
 import { Temporal } from './utils/temporal.ts';
 
 /**
@@ -16,11 +17,17 @@ export type StopPolling = () => void;
  * - Non-fatal error handling: logs errors and preserves last known state (no crash).
  * - Logs per-cycle stats: probed count and change count.
  *
- * @param adapter Monitoring adapter to poll.
- * @param store   In-memory store to update.
- * @returns       A stop() function to terminate polling.
+ * @param adapter   Monitoring adapter to poll.
+ * @param dashboard Dashboard service to update.
+ * @param log       Logger instance.
+ * @returns         A stop() function to terminate polling.
  */
-export function startPolling(adapter: MonitoringAdapter, dashboard: DashboardService): StopPolling {
+export function startPolling(
+	adapter: MonitoringAdapter,
+	dashboard: DashboardService,
+	log: Logger = logger
+): StopPolling {
+	const pollerLog = log.withContext('Poller');
 	const intervalMs = adapter.getPollingInterval();
 	let isPolling = false;
 	let timer: ReturnType<typeof setInterval> | null = null;
@@ -32,7 +39,7 @@ export function startPolling(adapter: MonitoringAdapter, dashboard: DashboardSer
 	async function poll(): Promise<void> {
 		// Concurrency lock: skip if previous tick is still ongoing
 		if (isPolling) {
-			console.warn(`[Poller] Cycle skipped (previous run still active) - adapter: ${adapter.name}`);
+			pollerLog.warn(`Cycle skipped (previous run still active) - adapter: ${adapter.name}`);
 			return;
 		}
 
@@ -44,12 +51,12 @@ export function startPolling(adapter: MonitoringAdapter, dashboard: DashboardSer
 				? delta.changed.length + delta.newIncidents.length + delta.resolvedIncidentIds.length
 				: 0;
 
-			console.log(
-				`[Poller] Polled ${probes.length} probes, ${changes} changes - adapter: ${adapter.name}`
+			pollerLog.info(
+				`Polled ${probes.length} probes, ${changes} changes - adapter: ${adapter.name}`
 			);
 		} catch (err) {
 			// Non-blocking: log error and preserve state
-			console.error(`[Poller] Error during polling - adapter: ${adapter.name}`, err);
+			pollerLog.error(`Error during polling - adapter: ${adapter.name}`, err);
 		} finally {
 			isPolling = false;
 		}
@@ -62,12 +69,12 @@ export function startPolling(adapter: MonitoringAdapter, dashboard: DashboardSer
 			const initialIncidents = await adapter.fetchIncidents(since);
 			if (initialIncidents && initialIncidents.length > 0) {
 				dashboard.loadInitialIncidents(initialIncidents);
-				console.log(
-					`[Poller] Loaded ${initialIncidents.length} initial incident(s) - adapter: ${adapter.name}`
+				pollerLog.info(
+					`Loaded ${initialIncidents.length} initial incident(s) - adapter: ${adapter.name}`
 				);
 			}
 		} catch (err) {
-			console.warn('[Poller] Warning while loading initial incidents:', err);
+			pollerLog.warn('Warning while loading initial incidents:', err);
 		}
 
 		if (!stopped) {
@@ -82,7 +89,7 @@ export function startPolling(adapter: MonitoringAdapter, dashboard: DashboardSer
 		}
 	}, intervalMs);
 
-	console.log(`[Poller] Started - adapter: ${adapter.name}, interval: ${intervalMs}ms`);
+	pollerLog.info(`Started - adapter: ${adapter.name}, interval: ${intervalMs}ms`);
 
 	/**
 	 * Stops polling gracefully.
@@ -93,7 +100,7 @@ export function startPolling(adapter: MonitoringAdapter, dashboard: DashboardSer
 			clearInterval(timer);
 			timer = null;
 		}
-		console.log(`[Poller] Stopped - adapter: ${adapter.name}`);
+		pollerLog.info(`Stopped - adapter: ${adapter.name}`);
 	}
 
 	return stop;
@@ -103,24 +110,27 @@ export function startPolling(adapter: MonitoringAdapter, dashboard: DashboardSer
  * Starts independent polling cycles for multiple monitoring adapters.
  *
  * Each adapter runs on its own schedule matching its individual quota and interval.
- * Updates are continuously fed into the shared DashboardStore.
+ * Updates are continuously fed into the shared DashboardService.
  *
- * @param adapters List of monitoring adapters to poll.
- * @param store    In-memory store to update.
- * @returns        A unified stop() function to gracefully stop all pollers.
+ * @param adapters  List of monitoring adapters to poll.
+ * @param dashboard Dashboard service to update.
+ * @param log       Logger instance.
+ * @returns         A unified stop() function to gracefully stop all pollers.
  */
 export function startMultiPolling(
 	adapters: MonitoringAdapter[],
-	dashboard: DashboardService
+	dashboard: DashboardService,
+	log: Logger = logger
 ): StopPolling {
-	const stoppers: StopPolling[] = adapters.map((adapter) => startPolling(adapter, dashboard));
+	const pollerLog = log.withContext('Poller');
+	const stoppers: StopPolling[] = adapters.map((adapter) => startPolling(adapter, dashboard, log));
 
 	return function stopAll(): void {
 		for (const stop of stoppers) {
 			try {
 				stop();
 			} catch (err) {
-				console.error('[Poller] Error stopping poller instance:', err);
+				pollerLog.error('Error stopping poller instance:', err);
 			}
 		}
 	};

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { logger, type Logger } from './logger.ts';
 
 /** Cryptographic salt length (16 bytes) */
 const SALT_LEN = 16;
@@ -12,8 +13,10 @@ const KEY_LEN = 64;
 export class AuthService {
 	/** In-memory cached hash of KATO_AUTH_PASSWORD */
 	private configuredPasswordHash: string | null = null;
+	private readonly logger: Logger;
 
-	constructor() {
+	constructor(log: Logger = logger) {
+		this.logger = log.withContext('Auth');
 		this.init();
 	}
 
@@ -25,7 +28,7 @@ export class AuthService {
 		const rawPassword = env.KATO_AUTH_PASSWORD;
 		if (rawPassword) {
 			this.configuredPasswordHash = this.hashPassword(rawPassword);
-			console.log('[Auth] Configured password hashed successfully on startup.');
+			this.logger.info('Configured password hashed successfully on startup.');
 		} else {
 			this.configuredPasswordHash = null;
 		}

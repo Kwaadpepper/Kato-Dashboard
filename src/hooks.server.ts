@@ -5,6 +5,7 @@ import { startMultiPolling, type StopPolling } from '#lib/server/poller';
 import { adapterService } from '#lib/server/services/adapter';
 import { authService } from '#lib/server/services/auth';
 import { dashboardService } from '#lib/server/services/dashboard';
+import { logger } from '#lib/server/services/logger';
 import { sessionService } from '#lib/server/services/session';
 import type { MonitoringAdapter } from '#lib/types';
 import { redirect } from '@sveltejs/kit';
@@ -29,8 +30,9 @@ async function bootstrap(): Promise<void> {
 	}
 	adapterService.clear();
 
+	const katoLog = logger.withContext('Kato');
 	const adapterConfigs = loadAdaptersConfig(process.env);
-	console.log(`[Kato] Loading ${adapterConfigs.length} configured adapter instance(s)...`);
+	katoLog.info(`Loading ${adapterConfigs.length} configured adapter instance(s)...`);
 
 	const initializedAdapters: MonitoringAdapter[] = [];
 
@@ -39,14 +41,14 @@ async function bootstrap(): Promise<void> {
 			const adapter = await createAndInitAdapter(config);
 			adapterService.register(adapter);
 			initializedAdapters.push(adapter);
-			console.log(`[Kato] Adapter initialized: "${adapter.name}" (type: ${config.type})`);
+			katoLog.info(`Adapter initialized: "${adapter.name}" (type: ${config.type})`);
 		} catch (err) {
-			console.error(`[Kato] Failed to initialize adapter "${config.id}" (${config.type}):`, err);
+			katoLog.error(`Failed to initialize adapter "${config.id}" (${config.type}):`, err);
 		}
 	}
 
 	if (initializedAdapters.length === 0) {
-		console.warn('[Kato] No adapters could be initialized. Falling back to default mock adapter.');
+		katoLog.warn('No adapters could be initialized. Falling back to default mock adapter.');
 		const fallback = await createAndInitAdapter({ id: 'mock', type: 'mock', count: 50 });
 		adapterService.register(fallback);
 		initializedAdapters.push(fallback);
@@ -56,8 +58,8 @@ async function bootstrap(): Promise<void> {
 	adapterService.setActive(initializedAdapters[0]);
 
 	// Start independent background pollers and retain stopper to avoid duplicate intervals on reload
-	katoGlobal.__katoStopPolling = startMultiPolling(initializedAdapters, dashboardService);
-	console.log(`[Kato] Multi-polling active for ${initializedAdapters.length} adapter(s).`);
+	katoGlobal.__katoStopPolling = startMultiPolling(initializedAdapters, dashboardService, logger);
+	katoLog.info(`Multi-polling active for ${initializedAdapters.length} adapter(s).`);
 }
 
 // Await at module level so every request is served after adapters are ready

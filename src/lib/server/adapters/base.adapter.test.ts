@@ -8,8 +8,18 @@ import {
 	type ProbeType,
 	type StoredProbe
 } from '../../types/probe.type.ts';
+import type { Logger } from '../services/logger.ts';
 import { Temporal } from '../utils/temporal.ts';
 import { BaseMonitoringAdapter } from './base.adapter.ts';
+
+const noopLogger: Logger = {
+	withContext: () => noopLogger,
+	log: () => {},
+	debug: () => {},
+	info: () => {},
+	warn: () => {},
+	error: () => {}
+};
 
 class TestAdapter extends BaseMonitoringAdapter {
 	readonly type: ProbeType = 'mock';
@@ -54,7 +64,7 @@ class TestAdapter extends BaseMonitoringAdapter {
 
 describe('BaseMonitoringAdapter', () => {
 	it('tracks DOWN to UP transitions and serves per-probe domain history', async () => {
-		const adapter = new TestAdapter('test');
+		const adapter = new TestAdapter('test', noopLogger);
 		const probeId = toProbeId('tst', 1);
 		const start = Temporal.Instant.from('2026-11-29T10:00:00Z');
 		const end = Temporal.Instant.from('2026-11-29T10:02:00Z');
@@ -73,7 +83,7 @@ describe('BaseMonitoringAdapter', () => {
 	});
 
 	it('purges resolved incidents older than 24h and prunes removed down monitors', async () => {
-		const adapter = new TestAdapter('test');
+		const adapter = new TestAdapter('test', noopLogger);
 		const oldProbeId = toProbeId('tst', 'old');
 		const removedProbeId = toProbeId('tst', 'removed');
 		const oldStart = Temporal.Instant.from('2026-11-27T10:00:00Z');
@@ -94,11 +104,11 @@ describe('BaseMonitoringAdapter', () => {
 		const prev = process.env.TEST_ADAPTER_POLL_INTERVAL;
 		try {
 			process.env.TEST_ADAPTER_POLL_INTERVAL = '15000';
-			const a = new TestAdapter('custom');
+			const a = new TestAdapter('custom', noopLogger);
 			await a.initialize({ pollInterval: 7000 });
 			assert.equal(a.getPollingInterval(), 7000);
 
-			const b = new TestAdapter('custom');
+			const b = new TestAdapter('custom', noopLogger);
 			await b.initialize({});
 			assert.equal(b.getPollingInterval(), 15000);
 

@@ -1,12 +1,13 @@
-import type { AdapterConfig } from '../../types/index.ts';
 import { toIncidentId, type StoredIncident } from '../../types/incident.type.ts';
+import type { AdapterConfig } from '../../types/index.ts';
 import {
-	toProbeId,
-	type ProbeId,
-	type ProbeStatus,
-	type ProbeType,
-	type StoredProbe
+    toProbeId,
+    type ProbeId,
+    type ProbeStatus,
+    type ProbeType,
+    type StoredProbe
 } from '../../types/probe.type.ts';
+import type { Logger } from '../services/logger.ts';
 import { Temporal, parseInstant } from '../utils/temporal.ts';
 import { BaseMonitoringAdapter, type RequestError } from './base.adapter.ts';
 
@@ -56,8 +57,8 @@ export class UptimeRobotAdapter extends BaseMonitoringAdapter {
 		return 'uptimerobot';
 	}
 
-	constructor(name = 'uptimerobot') {
-		super(name);
+	constructor(logger: Logger, name: string) {
+		super(name, logger.withContext('UptimeRobot'));
 	}
 
 	async initialize(config: AdapterConfig): Promise<void> {
@@ -81,14 +82,14 @@ export class UptimeRobotAdapter extends BaseMonitoringAdapter {
 				res.pagination?.total ??
 				res.pagination?.total_monitors ??
 				(res.pagination?.has_more ? '>= 1' : res.data?.length ?? 0);
-			console.log(`[UptimeRobot] API key validated. Total monitors found: ${total}`);
+			this.logger.info(`API key validated. Total monitors found: ${total}`);
 		} catch (err: unknown) {
 			const reqErr = err as RequestError;
 			if (reqErr?.isAuthError || reqErr?.status === 401) {
 				return;
 			}
-			console.warn(
-				'[UptimeRobot] Warning during initial validation:',
+			this.logger.warn(
+				'Warning during initial validation:',
 				reqErr?.message || String(err)
 			);
 		}
@@ -157,12 +158,12 @@ export class UptimeRobotAdapter extends BaseMonitoringAdapter {
 			if (reqErr?.isAuthError || reqErr?.status === 401) {
 				// Already logged by fetchWithTimeout
 			} else if (reqErr?.isTimeout) {
-				console.warn(
-					'[UptimeRobot] Timeout (>10s) reached during polling, preserving last known state.'
+				this.logger.warn(
+					'Timeout (>10s) reached during polling, preserving last known state.'
 				);
 			} else {
-				console.warn(
-					'[UptimeRobot] Network down or API error, preserving last known state:',
+				this.logger.warn(
+					'Network down or API error, preserving last known state:',
 					reqErr?.message || String(err)
 				);
 			}
@@ -208,10 +209,11 @@ export class UptimeRobotAdapter extends BaseMonitoringAdapter {
 							: null;
 
 					const causeDetail = log.reason?.detail || '';
-					const causeCode = log.reason?.code ? String(log.reason.code) : '';
+                    const causeCode = log.reason?.code ? String(log.reason.code) : '';
+                    const separator = causeCode && causeDetail ? ' - ' : '';
 					const cause =
 						causeCode || causeDetail
-							? `${causeCode}${causeCode && causeDetail ? ' - ' : ''}${causeDetail}`
+							? `${causeCode}${separator}${causeDetail}`
 							: undefined;
 
 					incidents.push({
@@ -228,7 +230,7 @@ export class UptimeRobotAdapter extends BaseMonitoringAdapter {
 				}
 			}
 		} catch (err) {
-			console.warn(`[UptimeRobot] Failed to fetch remote logs for ${probeId}:`, err);
+			this.logger.warn(`Failed to fetch remote logs for ${probeId}:`, err);
 		}
 
 		// Merge active outage from memory if remote logs don't include an open one
@@ -303,7 +305,6 @@ export class UptimeRobotAdapter extends BaseMonitoringAdapter {
 				Authorization: `Bearer ${this.apiKey}`,
 				Accept: 'application/json'
 			},
-			logTag: 'UptimeRobot',
 			authErrorStatuses: [401],
 			authErrorMessage: 'Invalid API key',
 			backoff429DelaysMs: [60_000, 120_000, 240_000]
