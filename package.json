@@ -1,7 +1,7 @@
 {
 	"name": "kato-dashboard",
 	"private": true,
-	"version": "1.5.0",
+	"version": "1.6.0",
 	"description": "High-density wallboard monitoring dashboard for desktop and TV screens with zero scroll",
 	"license": "MIT",
 	"type": "module",
@@ -31,7 +31,10 @@
 		"lint:fix": "eslint . --fix",
 		"docs:dev": "vitepress dev docs",
 		"docs:build": "vitepress build docs",
-		"docs:preview": "vitepress preview docs"
+		"docs:preview": "vitepress preview docs",
+		"changelog": "npx --yes commit-and-tag-version --skip.bump --skip.commit --skip.tag",
+		"release": "npx --yes commit-and-tag-version --sign",
+		"release:dry": "npx --yes commit-and-tag-version --dry-run"
 	},
 	"devDependencies": {
 		"@eslint/compat": "^2.1.1",
