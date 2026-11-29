@@ -5,10 +5,7 @@ import {
 	anonymizeIncidents,
 	anonymizeProbe,
 	anonymizeProbeId,
-	anonymizeProbes,
-	isAnonymizeEnabled,
-	setAnonymizeEnabled,
-	toggleAnonymize
+	anonymizeProbes
 } from './anonymize.ts';
 
 describe('anonymize utility module', () => {
@@ -114,29 +111,6 @@ describe('anonymize utility module', () => {
 		assert.equal(scrubbed, 'uk:1');
 		assert.ok(!scrubbed.includes('Secret'));
 		assert.equal(anonymizeProbeId(kumaEncoded, 0, false), kumaEncoded);
-	});
-
-	it('should toggle state even when started with ?anonymize=1 in window.location.search', () => {
-		const prevWindow = (globalThis as Record<string, unknown>).window;
-		try {
-			(globalThis as Record<string, unknown>).window = {
-				location: { search: '?anonymize=1&tv=1' }
-			};
-			assert.equal(isAnonymizeEnabled(), true);
-
-			// User clicks toggle in Settings -> should turn OFF despite ?anonymize=1 in URL
-			const afterOff = toggleAnonymize();
-			assert.equal(afterOff, false);
-			assert.equal(isAnonymizeEnabled(), false);
-
-			// User clicks toggle again -> should turn back ON
-			const afterOn = toggleAnonymize();
-			assert.equal(afterOn, true);
-			assert.equal(isAnonymizeEnabled(), true);
-		} finally {
-			(globalThis as Record<string, unknown>).window = prevWindow;
-			setAnonymizeEnabled(false);
-		}
 	});
 
 	it('should generate unique suffixed names when probe count exceeds static blueprints', () => {

@@ -1,6 +1,5 @@
 import type { NormalizedIncident, NormalizedProbe } from '#lib/types';
 
-export const ANONYMIZE_STORAGE_KEY = 'kato-anonymize-enabled';
 
 interface AnonymousBlueprint {
 	name: string;
@@ -43,12 +42,6 @@ const ANONYMOUS_BLUEPRINTS: readonly AnonymousBlueprint[] = [
 	{ name: 'Staging Web App', group: 'Staging', url: 'https://staging.acme-corp.dev' }
 ] as const;
 
-type AnonymizeListener = (enabled: boolean) => void;
-const listeners = new Set<AnonymizeListener>();
-let anonymizeState = false;
-let hasExplicitOverride = false;
-let lastSeenSearch: string | null = null;
-
 /**
  * Deterministic string hash -> non-negative integer.
  */
@@ -85,101 +78,6 @@ export function getAnonymousBlueprint(probeId: string, index?: number): Anonymou
 }
 
 /**
- * Checks whether privacy / screenshot anonymization mode is active.
- * Supports `?anonymize=1` URL parameter or `localStorage` persistence,
- * while allowing interactive toggling via `setAnonymizeEnabled` / `toggleAnonymize`.
- */
-export function isAnonymizeEnabled(): boolean {
-	if (typeof window === 'undefined') return anonymizeState;
-
-	try {
-		const currentSearch = window.location?.search ?? '';
-		if (currentSearch !== lastSeenSearch) {
-			lastSeenSearch = currentSearch;
-			const params = new URLSearchParams(currentSearch);
-			const urlFlag = params.get('anonymize');
-			if (urlFlag === '1' || urlFlag === 'true') {
-				anonymizeState = true;
-				hasExplicitOverride = true;
-				return true;
-			}
-			if (urlFlag === '0' || urlFlag === 'false') {
-				anonymizeState = false;
-				hasExplicitOverride = true;
-				return false;
-			}
-		}
-	} catch {
-		// Ignore URL parsing errors
-	}
-
-	if (hasExplicitOverride) {
-		return anonymizeState;
-	}
-
-	try {
-		const saved = localStorage.getItem(ANONYMIZE_STORAGE_KEY);
-		if (saved !== null) {
-			anonymizeState = saved === 'true';
-			return anonymizeState;
-		}
-	} catch {
-		// Ignore localStorage access errors
-	}
-
-	return anonymizeState;
-}
-
-/**
- * Enables or disables anonymization mode and notifies subscribers.
- */
-export function setAnonymizeEnabled(enabled: boolean): void {
-	anonymizeState = enabled;
-	hasExplicitOverride = true;
-
-	if (typeof window !== 'undefined') {
-		try {
-			lastSeenSearch = window.location?.search ?? '';
-		} catch {
-			// Ignore location access errors
-		}
-		try {
-			localStorage.setItem(ANONYMIZE_STORAGE_KEY, String(enabled));
-		} catch {
-			// Ignore storage errors
-		}
-	}
-
-	for (const listener of listeners) {
-		try {
-			listener(enabled);
-		} catch (err) {
-			console.error('[Anonymize] Error in listener:', err);
-		}
-	}
-}
-
-/**
- * Toggles anonymization mode and returns the new state.
- */
-export function toggleAnonymize(): boolean {
-	const next = !isAnonymizeEnabled();
-	setAnonymizeEnabled(next);
-	return next;
-}
-
-/**
- * Subscribes to anonymization state changes.
- */
-export function onAnonymizeChange(listener: AnonymizeListener): () => void {
-	listeners.add(listener);
-	listener(isAnonymizeEnabled());
-	return () => {
-		listeners.delete(listener);
-	};
-}
-
-/**
  * Formats a probe ID for safe display in Privacy Mode.
  * Preserves numeric suffixes (e.g. `mock:12`, `kuma_prod:42`) while replacing
  * encoded monitor names (such as Uptime Kuma's `uk:Secret%20Internal%20Service`)
@@ -188,7 +86,7 @@ export function onAnonymizeChange(listener: AnonymizeListener): () => void {
 export function anonymizeProbeId(
 	probeId: string,
 	index?: number,
-	enabled: boolean = isAnonymizeEnabled()
+	enabled = false
 ): string {
 	if (!enabled || !probeId) return probeId;
 	const colonIdx = probeId.indexOf(':');
@@ -277,7 +175,7 @@ export function anonymizeProbe(probe: NormalizedProbe, index?: number): Normaliz
  */
 export function anonymizeProbes(
 	probes: NormalizedProbe[],
-	enabled: boolean = isAnonymizeEnabled()
+	enabled = false
 ): NormalizedProbe[] {
 	if (!enabled) return probes;
 	return probes.map((probe, idx) => anonymizeProbe(probe, idx));
@@ -290,7 +188,7 @@ export function anonymizeProbes(
 export function anonymizeIncidents(
 	incidents: NormalizedIncident[],
 	probes: NormalizedProbe[] = [],
-	enabled: boolean = isAnonymizeEnabled()
+	enabled = false
 ): NormalizedIncident[] {
 	if (!enabled) return incidents;
 
