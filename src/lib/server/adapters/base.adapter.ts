@@ -6,7 +6,11 @@ import {
 import type { MonitoringAdapter } from '../../types/index.ts';
 import type { ProbeId, ProbeStatus, ProbeType, StoredProbe } from '../../types/probe.type.ts';
 import type { Logger } from '../services/logger.ts';
-import { Temporal } from '../utils/temporal.ts';
+import {
+	INCIDENT_RETENTION_MS,
+	MAX_RESOLVED_INCIDENTS
+} from '../../domain/incidents/retention.ts';
+import { Temporal } from '../../shared/temporal.ts';
 
 export interface ActiveIncidentInfo {
 	incidentId: IncidentId;
@@ -54,9 +58,6 @@ export abstract class BaseMonitoringAdapter implements MonitoringAdapter {
 	protected cachedProbes: Map<ProbeId, StoredProbe> = new Map();
 	protected readonly downMonitors: Map<ProbeId, ActiveIncidentInfo> = new Map();
 	protected resolvedIncidents: StoredIncident[] = [];
-
-	private static readonly INCIDENT_RETENTION_MS = 24 * 60 * 60 * 1000;
-	private static readonly MAX_RESOLVED_INCIDENTS = 1000;
 
 	protected readonly logger: Logger;
 	protected readonly pollIntervalMs: number;
@@ -179,15 +180,13 @@ export abstract class BaseMonitoringAdapter implements MonitoringAdapter {
 	 * Purges resolved incidents older than 24h and enforces a hard upper bound in RAM.
 	 */
 	protected purgeResolvedIncidents(now: Temporal.Instant = Temporal.Now.instant()): void {
-		const cutoffMs = now.epochMilliseconds - BaseMonitoringAdapter.INCIDENT_RETENTION_MS;
+		const cutoffMs = now.epochMilliseconds - INCIDENT_RETENTION_MS;
 		this.resolvedIncidents = this.resolvedIncidents.filter((inc) => {
 			if (!inc.resolvedAt) return true;
 			return inc.resolvedAt.epochMilliseconds >= cutoffMs;
 		});
-		if (this.resolvedIncidents.length > BaseMonitoringAdapter.MAX_RESOLVED_INCIDENTS) {
-			this.resolvedIncidents = this.resolvedIncidents.slice(
-				-BaseMonitoringAdapter.MAX_RESOLVED_INCIDENTS
-			);
+		if (this.resolvedIncidents.length > MAX_RESOLVED_INCIDENTS) {
+			this.resolvedIncidents = this.resolvedIncidents.slice(-MAX_RESOLVED_INCIDENTS);
 		}
 	}
 

@@ -9,7 +9,7 @@ import {
 	type StoredProbe
 } from '../../types/probe.type.ts';
 import type { Logger } from '../services/logger.ts';
-import { Temporal } from '../utils/temporal.ts';
+import { Temporal } from '../../shared/temporal.ts';
 import { BaseMonitoringAdapter } from './base.adapter.ts';
 
 const noopLogger: Logger = {

@@ -1,7 +1,7 @@
 import type { Cookies } from '@sveltejs/kit';
 import * as z from 'zod';
 import { sessionTokenSchema } from '../../types/session.type.ts';
-import { validateWith } from '../utils/validation.ts';
+import { validateWith } from '../../shared/result.ts';
 
 const sessionCookieSchema = z.object({
 	token: sessionTokenSchema

@@ -1,7 +1,7 @@
 import { toProbeType, type ProbeType } from '../../../types/probe.type.ts';
 import { isValidHttpUrl, strictIntEnv } from '../../config/schema.ts';
 import type { ConfigIssue, ConfigSource } from '../../config/source.ts';
-import { Err, Ok, type Result } from '../../utils/validation.ts';
+import { Err, Ok, type Result } from '../../../shared/result.ts';
 import type { AdapterConfigParseContext } from '../provider.ts';
 
 export const UPTIME_KUMA_TYPE: ProbeType = toProbeType('uptimekuma');

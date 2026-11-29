@@ -9,7 +9,7 @@ import type {
 	DashboardSnapshot,
 	DashboardStreamEvent
 } from '../../types/dashboard.type.ts';
-import { Temporal } from '../utils/temporal.ts';
+import { Temporal } from '../../shared/temporal.ts';
 import { toClientSettingsDTO } from './config.mapper.ts';
 import { toIncidentDTO } from './incident.mapper.ts';
 import { toProbeDTO } from './probe.mapper.ts';

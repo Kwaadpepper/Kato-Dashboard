@@ -4,8 +4,8 @@ import type {
 	LoginActionErrorDTO
 } from '../../dtos/system.dto.ts';
 import type { DashboardSnapshot } from '../../types/dashboard.type.ts';
-import { Temporal } from '../utils/temporal.ts';
-import type { ValidationError } from '../utils/validation.ts';
+import { Temporal } from '../../shared/temporal.ts';
+import type { ValidationError } from '../../shared/result.ts';
 
 /** Maps a domain DashboardSnapshot into a `GET /api/health` response DTO. */
 export function toHealthCheckResponseDTO(

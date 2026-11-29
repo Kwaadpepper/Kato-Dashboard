@@ -9,7 +9,7 @@ import { toSourceId } from '../../types/source.type.ts';
 import { IncidentStore, incidentStore } from '../stores/incident.ts';
 import { ProbeStore, probeStore } from '../stores/probe.ts';
 import { SourceStore, sourceStore } from '../stores/source.ts';
-import { Temporal } from '../utils/temporal.ts';
+import { Temporal } from '../../shared/temporal.ts';
 import { configService, type ConfigService } from './config.ts';
 import { logger, type Logger } from './logger.ts';
 

@@ -4,7 +4,7 @@ import {
 	streamSubscriberStore,
 	type StreamEventListener
 } from '../stores/stream-subscriber.ts';
-import { Temporal } from '../utils/temporal.ts';
+import { Temporal } from '../../shared/temporal.ts';
 import { DashboardService, dashboardService } from './dashboard.ts';
 
 export const DEFAULT_HEARTBEAT_INTERVAL_MS = 15_000;

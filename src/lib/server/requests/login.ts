@@ -1,5 +1,5 @@
 import * as z from 'zod';
-import { validateWith } from '../utils/validation.ts';
+import { validateWith } from '../../shared/result.ts';
 
 const loginSchema = z.object({
 	password: z.string().min(1, 'Password is required')

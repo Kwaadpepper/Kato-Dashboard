@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import { toIncidentId, type StoredIncident } from '../../types/incident.type.ts';
 import { toProbeId } from '../../types/probe.type.ts';
-import { Temporal } from '../utils/temporal.ts';
+import { Temporal } from '../../shared/temporal.ts';
 import {
 	HISTORY_CACHE_TTL_MS,
 	HistoryStore,

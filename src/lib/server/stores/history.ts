@@ -1,6 +1,6 @@
 import type { StoredIncident } from '#lib/types/incident.type';
 import type { ProbeId } from '#lib/types/probe.type';
-import { Temporal } from '../utils/temporal.ts';
+import { Temporal } from '../../shared/temporal.ts';
 
 /** Memory cache TTL (2 minutes in ms) to preserve provider API call quotas */
 export const HISTORY_CACHE_TTL_MS = 2 * 60 * 1000;

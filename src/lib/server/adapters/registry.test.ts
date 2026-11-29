@@ -5,7 +5,7 @@ import type { StoredIncident } from '../../types/incident.type.ts';
 import { toProbeType, type StoredProbe } from '../../types/probe.type.ts';
 import { EnvConfigSource } from '../config/source.ts';
 import { ConsoleLogger } from '../services/logger.ts';
-import { Err, Ok } from '../utils/validation.ts';
+import { Err, Ok } from '../../shared/result.ts';
 import type { AdapterProvider } from './provider.ts';
 import { AdapterProviderRegistry } from './registry.ts';
 

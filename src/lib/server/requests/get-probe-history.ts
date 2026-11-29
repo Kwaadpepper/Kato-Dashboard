@@ -1,6 +1,6 @@
 import * as z from 'zod';
 import { probeIdSchema } from '../../types/probe.type.ts';
-import { validateWith } from '../utils/validation.ts';
+import { validateWith } from '../../shared/result.ts';
 
 const getProbeHistorySchema = z.object({
 	id: probeIdSchema

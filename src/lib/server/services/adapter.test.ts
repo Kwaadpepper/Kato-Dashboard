@@ -10,7 +10,7 @@ import {
 	type StoredProbe
 } from '../../types/probe.type.ts';
 import { AdapterStore } from '../stores/adapter.ts';
-import { Temporal } from '../utils/temporal.ts';
+import { Temporal } from '../../shared/temporal.ts';
 import { AdapterService } from './adapter.ts';
 
 function createDummyAdapter(name: string, type: string, idPrefix?: string): MonitoringAdapter {

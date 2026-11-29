@@ -1,7 +1,7 @@
 import type { IncidentId, ProbeHistory, StoredIncident } from '../../types/incident.type.ts';
 import type { ProbeId } from '../../types/probe.type.ts';
 import { HistoryStore, historyStore } from '../stores/history.ts';
-import { Temporal } from '../utils/temporal.ts';
+import { Temporal } from '../../shared/temporal.ts';
 import { AdapterService, adapterService } from './adapter.ts';
 import { DashboardService, dashboardService } from './dashboard.ts';
 import { logger, type Logger } from './logger.ts';

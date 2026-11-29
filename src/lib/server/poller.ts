@@ -1,7 +1,7 @@
 import type { MonitoringAdapter } from '#lib/types';
 import type { DashboardService } from './services/dashboard';
 import { logger, type Logger } from './services/logger.ts';
-import { Temporal } from './utils/temporal.ts';
+import { Temporal } from '../shared/temporal.ts';
 
 /**
  * Cleanup function returned by startPolling to stop polling gracefully.

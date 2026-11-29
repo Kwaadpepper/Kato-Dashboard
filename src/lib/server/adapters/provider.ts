@@ -2,7 +2,7 @@ import type { MonitoringAdapter } from '../../types/index.ts';
 import type { ProbeType } from '../../types/probe.type.ts';
 import type { ConfigIssue, ConfigSource } from '../config/source.ts';
 import type { Logger } from '../services/logger.ts';
-import type { Result } from '../utils/validation.ts';
+import type { Result } from '../../shared/result.ts';
 
 /**
  * Configuration resolution mode:

@@ -5,7 +5,7 @@ import {
 	type AdapterProvider,
 	type AdapterProviderRegistry
 } from '../adapters/index.ts';
-import type { Result } from '../utils/validation.ts';
+import type { Result } from '../../shared/result.ts';
 import {
 	authEnvSchema,
 	clientDefaultsEnvSchema,

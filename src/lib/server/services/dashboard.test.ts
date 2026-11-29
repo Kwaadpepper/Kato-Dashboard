@@ -9,7 +9,7 @@ import {
 	toUptimePercentage,
 	type StoredProbe
 } from '../../types/probe.type.ts';
-import { Temporal } from '../utils/temporal.ts';
+import { Temporal } from '../../shared/temporal.ts';
 import { dashboardService as store } from './dashboard.ts';
 
 function makeProbe(overrides: Partial<StoredProbe> & { id: StoredProbe['id'] }): StoredProbe {

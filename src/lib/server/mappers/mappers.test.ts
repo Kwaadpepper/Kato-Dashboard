@@ -15,7 +15,7 @@ import {
 } from '../../types/probe.type.ts';
 import { toSourceId } from '../../types/source.type.ts';
 import { DEFAULT_CLIENT_SETTINGS } from '../config/index.ts';
-import { Temporal } from '../utils/temporal.ts';
+import { Temporal } from '../../shared/temporal.ts';
 import {
 	toApiErrorDTO,
 	toClientSettingsDTO,

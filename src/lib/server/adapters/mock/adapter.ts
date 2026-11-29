@@ -18,7 +18,7 @@ import {
 	type StoredProbe,
 	type UptimePercentage
 } from '../../../types/probe.type.ts';
-import { Temporal } from '../../utils/temporal.ts';
+import { Temporal } from '../../../shared/temporal.ts';
 import {
 	MOCK_DEFAULT_COUNT,
 	MOCK_DEFAULT_POLL_INTERVAL,

@@ -8,7 +8,7 @@ import {
 	type StoredProbe
 } from '../../../types/probe.type.ts';
 import type { Logger } from '../../services/logger.ts';
-import { Temporal, parseInstant } from '../../utils/temporal.ts';
+import { Temporal, parseInstant } from '../../../shared/temporal.ts';
 import { AdapterRequestError, BaseMonitoringAdapter } from '../base.adapter.ts';
 import {
 	UPTIME_ROBOT_DEFAULT_PREFIX,

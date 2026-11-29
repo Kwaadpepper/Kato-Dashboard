@@ -7,7 +7,7 @@ import { HistoryStore } from '../stores/history.ts';
 import { IncidentStore } from '../stores/incident.ts';
 import { ProbeStore } from '../stores/probe.ts';
 import { SourceStore } from '../stores/source.ts';
-import { Temporal } from '../utils/temporal.ts';
+import { Temporal } from '../../shared/temporal.ts';
 import { DashboardService } from './dashboard.ts';
 import { ProbeHistoryService } from './probe-history.ts';
 
