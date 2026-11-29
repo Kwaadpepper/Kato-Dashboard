@@ -1,9 +1,9 @@
 <script lang="ts">
   import { localeState } from "#lib/client";
   import type { GridDensity, NormalizedProbe, ProbeStatus } from "#lib/types";
-  import { STATUS_COLORS, getStatusLabel } from "#lib/utils/colors";
-  import { getSourceBadge } from "#lib/utils/source";
-  import { cleanDisplayUrl } from "#lib/utils/url-cleaner";
+  import { STATUS_STYLES, getStatusLabel } from "#lib/client/presentation/status-style";
+  import { getSourceBadge } from "#lib/client/presentation/source-badge";
+  import { cleanDisplayUrl } from "#lib/shared/url";
   import CircleCheck from "lucide-svelte/icons/circle-check";
   import CirclePause from "lucide-svelte/icons/circle-pause";
   import CircleX from "lucide-svelte/icons/circle-x";
@@ -34,7 +34,7 @@
   const t = (key: string, params?: Record<string, string | number>) =>
     localeState.t(key, params);
 
-  const color = $derived(STATUS_COLORS[probe.status] ?? STATUS_COLORS.up);
+  const statusStyle = $derived(STATUS_STYLES[probe.status] ?? STATUS_STYLES.up);
   const statusLabel = $derived(getStatusLabel(probe.status, localeState.current));
   const isDown = $derived(probe.status === "down");
   const isDownOver1Min = $derived.by(() => {
@@ -205,7 +205,7 @@
         {sourceBadge.initials}
       </span>
       <span
-        class="w-2.5 h-2.5 rounded-full shrink-0 {color.bgClass} shadow-xs"
+        class="w-2.5 h-2.5 rounded-full shrink-0 {statusStyle.dotBgClass} shadow-xs"
         aria-hidden="true"
       ></span>
     </div>
@@ -266,7 +266,7 @@
         {sourceBadge.initials}
       </span>
       <span
-        class="w-2 h-2 rounded-full shrink-0 {color.bgClass} shadow-xs"
+        class="w-2 h-2 rounded-full shrink-0 {statusStyle.dotBgClass} shadow-xs"
         aria-hidden="true"
       ></span>
     </div>

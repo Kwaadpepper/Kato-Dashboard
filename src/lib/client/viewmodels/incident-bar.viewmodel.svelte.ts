@@ -5,7 +5,7 @@ import {
 	type DisplayedIncident,
 	type IncidentQueueManager,
 	type IncidentQueueState
-} from '#lib/utils/incident-queue';
+} from '#lib/client/incidents/incident-queue';
 
 const MIN_MARQUEE_ITEMS = 8;
 

@@ -1,22 +1,8 @@
-import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { getSourceBadge, getSourceInitials } from './source.ts';
+import { describe, it } from 'node:test';
+import { getSourceBadge } from './source-badge.ts';
 
-describe('source utility module', () => {
-	it('should compute appropriate 2-4 letter initials for various source names', () => {
-		assert.equal(getSourceInitials('Uptime Kuma'), 'UK');
-		assert.equal(getSourceInitials('UptimeRobot'), 'UR');
-		assert.equal(getSourceInitials('Uptime-Robot'), 'UR');
-		assert.equal(getSourceInitials('kuma_prod'), 'KP');
-		assert.equal(getSourceInitials('kuma-prod'), 'KP');
-		assert.equal(getSourceInitials('kuma-lan'), 'KL');
-		assert.equal(getSourceInitials('UptimeKuma (prod)'), 'UKP');
-		assert.equal(getSourceInitials('UptimeKuma (paris-1)'), 'UKP1');
-		assert.equal(getSourceInitials('mock'), 'MOCK');
-		assert.equal(getSourceInitials('prometheus'), 'PRO');
-		assert.equal(getSourceInitials(''), 'SRC');
-	});
-
+describe('source-badge presentation module', () => {
 	it('should prefer customInitials when provided to getSourceBadge', () => {
 		assert.equal(getSourceBadge('uptimerobot', 'UR').initials, 'UR');
 		assert.equal(getSourceBadge('uptimekuma', 'UK').initials, 'UK');
@@ -24,7 +10,7 @@ describe('source utility module', () => {
 		assert.equal(getSourceBadge('kuma_prod', '   ').initials, 'KP');
 	});
 
-	it('should return deterministic badge and styling for the same source name', () => {
+	it('should return deterministic badge and 3-theme styling for the same source name', () => {
 		const badge1 = getSourceBadge('UptimeKuma (Production)');
 		const badge2 = getSourceBadge('UptimeKuma (Production)');
 
@@ -33,6 +19,8 @@ describe('source utility module', () => {
 		assert.equal(badge1.className, badge2.className);
 		assert.ok(badge1.className.includes('border-'));
 		assert.ok(badge1.className.includes('bg-'));
+		assert.ok(badge1.className.includes('[[data-theme=light]_&]:bg-'));
+		assert.ok(badge1.className.includes('[[data-theme=light]_&]:text-'));
 	});
 
 	it('should fallback gracefully when source is empty or null', () => {

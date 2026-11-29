@@ -32,3 +32,6 @@ export function initClientApp(defaults?: Partial<ClientSettingsDTO>): void {
 export * from './stores/index.ts';
 export * from './services/index.ts';
 export * from './actions/index.ts';
+export * from './layout/index.ts';
+export * from './presentation/index.ts';
+export * from './incidents/incident-queue.ts';

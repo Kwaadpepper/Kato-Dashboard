@@ -25,9 +25,9 @@ import type {
 	NormalizedProbe,
 	ProbeStatus
 } from '#lib/types';
-import { anonymizeIncidents, anonymizeProbe, anonymizeProbes } from '#lib/utils/anonymize';
-import { calculateGrid } from '#lib/utils/grid-calculator';
-import { sortProbesSmart } from '#lib/utils/sort';
+import { anonymizeIncidents, anonymizeProbe, anonymizeProbes } from '#lib/domain/probes/anonymize';
+import { calculateGrid } from '#lib/client/layout/grid-calculator';
+import { sortProbesSmart } from '#lib/domain/probes/sort';
 import {
 	applyDashboardDelta,
 	buildInitialStatusMap,

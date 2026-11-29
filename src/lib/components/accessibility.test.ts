@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { en } from '../i18n/locales/en.ts';
 import { fr } from '../i18n/locales/fr.ts';
-import { calculateNextGridIndex } from './keyboard-grid.ts';
+import { calculateNextGridIndex } from '../client/layout/keyboard-grid.ts';
 
 describe('RGAA and Keyboard Accessibility Conformance', () => {
 	it('should verify app.html sets default lang to en and syncs with localStorage', () => {

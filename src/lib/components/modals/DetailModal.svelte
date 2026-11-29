@@ -2,8 +2,8 @@
 	import { ProbeDetailViewModel } from '#lib/client/viewmodels/probe-detail.viewmodel.svelte';
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import type { NormalizedIncident, NormalizedProbe } from '#lib/types';
-	import { anonymizeProbeId } from '#lib/utils/anonymize';
-	import { isSafeHttpUrl } from '#lib/utils/url-cleaner';
+	import { anonymizeProbeId } from '#lib/domain/probes/anonymize';
+	import { isSafeHttpUrl } from '#lib/shared/url';
 	import Activity from 'lucide-svelte/icons/activity';
 	import Clock from 'lucide-svelte/icons/clock';
 	import ExternalLink from 'lucide-svelte/icons/external-link';
@@ -100,7 +100,7 @@
 				</span>
 				<div class="badge badge-soft {statusBadgeClass} h-auto gap-2.5 px-3.5 py-1.5 text-sm font-semibold">
 					<span
-						class="h-2.5 w-2.5 rounded-full {vm.statusColor.bgClass} {probe.status === 'down'
+						class="h-2.5 w-2.5 rounded-full {vm.statusStyle.dotBgClass} {probe.status === 'down'
 							? 'animate-pulse'
 							: ''}"
 					></span>

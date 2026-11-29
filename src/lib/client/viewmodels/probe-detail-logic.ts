@@ -1,6 +1,6 @@
 import type { NormalizedIncident, NormalizedProbe, SupportedLocale } from '#lib/types';
-import { anonymizeIncidentCause, getAnonymousBlueprint } from '../../utils/anonymize.ts';
-import { formatDurationCompact } from '../../utils/probe-history.ts';
+import { anonymizeIncidentCause, getAnonymousBlueprint } from '../../domain/probes/anonymize.ts';
+import { formatDurationCompact } from '../../shared/duration.ts';
 
 /**
  * Merges local real-time (SSE) incidents of a probe with the server history.

@@ -1,6 +1,4 @@
 /**
- * incident-queue.ts
- *
  * Queue manager (FIFO) and performance isolation module for the incident marquee bar.
  * - Guarantees performance isolation (no global layout shifts, avoids continuous re-renders)
  * - Ensures currently scrolling marquee items complete their cycle before applying new events
@@ -8,6 +6,7 @@
  */
 
 import type { NormalizedIncident, SupportedLocale } from '#lib/types';
+import { formatIncidentDuration } from '../../shared/duration.ts';
 
 export interface DisplayedIncident {
 	id: string;
@@ -32,34 +31,10 @@ export interface IncidentQueueState {
 
 export type IncidentQueueListener = (state: IncidentQueueState) => void;
 
-/**
- * Formats elapsed duration since startedAt concisely.
- * Examples: "2m 14s", "1h 05m 12s", "1d 3h 10m" (EN) or "1j 3h 10m" (FR).
- */
-export function formatIncidentDuration(
-	startedAt: string,
-	currentMs = Date.now(),
-	locale: SupportedLocale = 'en'
-): string {
-	if (!startedAt) return '0s';
-	const startMs = new Date(startedAt).getTime();
-	if (isNaN(startMs)) return '0s';
-	const diffSec = Math.max(0, Math.floor((currentMs - startMs) / 1000));
-	const days = Math.floor(diffSec / 86400);
-	const hours = Math.floor((diffSec % 86400) / 3600);
-	const mins = Math.floor((diffSec % 3600) / 60);
-	const secs = diffSec % 60;
-	const dayUnit = locale === 'fr' ? 'j' : 'd';
-
-	if (days > 0) return `${days}${dayUnit} ${hours}h ${mins}m`;
-	if (hours > 0) return `${hours}h ${mins}m ${secs}s`;
-	return `${mins}m ${secs}s`;
-}
-
 function snapshotIncident(
 	inc: NormalizedIncident,
 	nowMs = Date.now(),
-	locale: SupportedLocale = 'fr'
+	locale: SupportedLocale = 'en'
 ): DisplayedIncident {
 	return {
 		id: inc.id,
@@ -76,13 +51,13 @@ export class IncidentQueueManager {
 	private lastActiveIncidents: NormalizedIncident[] = [];
 	private isScrolling = false;
 	private cycleCount = 0;
-	private locale: SupportedLocale = 'fr';
+	private locale: SupportedLocale = 'en';
 	private listeners = new Set<IncidentQueueListener>();
 
 	constructor(
 		initialIncidents: readonly NormalizedIncident[] = [],
 		initialScrolling = false,
-		locale: SupportedLocale = 'fr'
+		locale: SupportedLocale = 'en'
 	) {
 		this.locale = locale;
 		this.isScrolling = initialScrolling;
@@ -252,72 +227,4 @@ export function createIncidentQueue(
 	locale: SupportedLocale = 'en'
 ): IncidentQueueManager {
 	return new IncidentQueueManager(initialIncidents, initialScrolling, locale);
-}
-
-/** Rolling retention window for client-side resolved incidents (24h in ms) */
-export const CLIENT_INCIDENT_RETENTION_MS = 24 * 60 * 60 * 1000;
-
-/** Upper bound on client-side resolved incidents to prevent unbounded browser RAM growth */
-export const MAX_CLIENT_RESOLVED_INCIDENTS = 1000;
-
-/**
- * Merges incoming SSE incident deltas into the client incident list without mutating
- * existing entries, computes resolution duration, and prunes resolved incidents older
- * than the 24h rolling window (with a hard cap on resolved entries).
- */
-export function mergeClientIncidents(
-	current: readonly NormalizedIncident[],
-	newIncidents: readonly NormalizedIncident[],
-	resolvedIncidentIds: readonly string[],
-	timestampIso: string
-): NormalizedIncident[] {
-	const nowMs = new Date(timestampIso).getTime();
-	const cutoffMs = Number.isNaN(nowMs) ? Date.now() - CLIENT_INCIDENT_RETENTION_MS : nowMs - CLIENT_INCIDENT_RETENTION_MS;
-	const effectiveNowMs = Number.isNaN(nowMs) ? Date.now() : nowMs;
-
-	const incidentMap = new Map<string, NormalizedIncident>(current.map((i) => [i.id, i]));
-
-	for (const newInc of newIncidents) {
-		incidentMap.set(newInc.id, newInc);
-	}
-
-	for (const resolvedId of resolvedIncidentIds) {
-		const existing = incidentMap.get(resolvedId);
-		if (existing && existing.resolvedAt === null) {
-			const startMs = new Date(existing.startedAt).getTime();
-			const duration = Number.isNaN(startMs)
-				? 1
-				: Math.max(1, Math.round((effectiveNowMs - startMs) / 1000));
-			incidentMap.set(resolvedId, {
-				...existing,
-				resolvedAt: timestampIso,
-				duration
-			});
-		}
-	}
-
-	const active: NormalizedIncident[] = [];
-	const resolved: NormalizedIncident[] = [];
-
-	for (const inc of incidentMap.values()) {
-		if (inc.resolvedAt === null) {
-			active.push(inc);
-		} else {
-			const resolvedMs = new Date(inc.resolvedAt).getTime();
-			if (Number.isNaN(resolvedMs) || resolvedMs >= cutoffMs) {
-				resolved.push(inc);
-			}
-		}
-	}
-
-	if (resolved.length > MAX_CLIENT_RESOLVED_INCIDENTS) {
-		resolved.sort(
-			(a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()
-		);
-		resolved.length = MAX_CLIENT_RESOLVED_INCIDENTS;
-	}
-
-	return [...active, ...resolved].sort(
-		(a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()
-	);
 }

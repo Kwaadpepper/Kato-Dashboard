@@ -3,7 +3,7 @@
   import ProbeDot from "#lib/components/probe/ProbeDot.svelte";
   import { localeState } from "#lib/client";
   import type { GridLayout, NormalizedProbe, ProbeStatus } from "#lib/types";
-  import { calculateNextGridIndex } from "#lib/utils/keyboard-grid";
+  import { calculateNextGridIndex } from "#lib/client/layout/keyboard-grid";
 
   let {
     probes = [],

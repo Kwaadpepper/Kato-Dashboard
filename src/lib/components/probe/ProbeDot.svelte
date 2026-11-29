@@ -1,8 +1,8 @@
 <script lang="ts">
   import { localeState } from "#lib/client";
   import type { NormalizedProbe, ProbeStatus } from "#lib/types";
-  import { STATUS_COLORS, getStatusLabel } from "#lib/utils/colors";
-  import { getProbeDotSize } from "#lib/utils/probe-dot";
+  import { STATUS_STYLES, getStatusLabel } from "#lib/client/presentation/status-style";
+  import { getProbeDotSize } from "#lib/client/layout/probe-dot";
 
   let {
     probe,
@@ -27,7 +27,7 @@
   const t = (key: string, params?: Record<string, string | number>) =>
     localeState.t(key, params);
 
-  const color = $derived(STATUS_COLORS[probe.status] ?? STATUS_COLORS.up);
+  const statusStyle = $derived(STATUS_STYLES[probe.status] ?? STATUS_STYLES.up);
   const statusLabel = $derived(getStatusLabel(probe.status, localeState.current));
   const isDown = $derived(probe.status === "down");
   const isDownOver1Min = $derived.by(() => {
@@ -95,7 +95,7 @@
     style={dotStyle}
     class="{density === 'pixel'
       ? 'w-full h-full rounded-none sm:rounded-[0.5px] group-hover:scale-110 group-hover:z-10 group-hover:ring-1 group-hover:ring-white/60'
-      : 'rounded-full'} {color.bgClass} probe-dot probe-dot-{probe.status} group-hover:scale-125 transition-transform duration-150 shadow-xs {isDown
+      : 'rounded-full'} {statusStyle.dotBgClass} probe-dot probe-dot-{probe.status} group-hover:scale-125 transition-transform duration-150 shadow-xs {isDown
       ? 'animate-kato-pulse'
       : ''} {isDownOver1Min ? 'kato-glow-red' : ''} {shouldFlash
       ? 'animate-kato-border-flash'
@@ -111,7 +111,7 @@
       class="bg-base-200 text-base-content text-[11px] rounded py-1 px-2.5 shadow-2xl border border-base-300 whitespace-nowrap font-mono"
     >
       <p class="font-bold text-base-content truncate max-w-50">{probe.name}</p>
-      <p class={color.textClass}>
+      <p class={statusStyle.textClass}>
         {probe.status.toUpperCase()}{probe.responseTime !== null
           ? ` - ${probe.responseTime}ms`
           : ""}

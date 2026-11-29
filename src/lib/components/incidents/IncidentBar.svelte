@@ -1,7 +1,7 @@
 <script lang="ts">
   import { IncidentBarViewModel } from "#lib/client/viewmodels/incident-bar.viewmodel.svelte";
   import type { NormalizedIncident } from "#lib/types";
-  import { formatIncidentDuration } from "#lib/utils/incident-queue";
+  import { formatIncidentDuration } from "#lib/shared/duration";
   import ChevronDown from "lucide-svelte/icons/chevron-down";
   import ChevronUp from "lucide-svelte/icons/chevron-up";
   import Pause from "lucide-svelte/icons/pause";

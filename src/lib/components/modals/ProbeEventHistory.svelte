@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { ProbeDetailViewModel } from '#lib/client/viewmodels/probe-detail.viewmodel.svelte';
-	import { formatDurationCompact, formatEventDateTime } from '#lib/utils/probe-history';
+	import { formatDurationCompact, formatEventDateTime } from '#lib/shared/duration';
 	import CircleCheck from 'lucide-svelte/icons/circle-check';
 
 	let { vm }: { vm: ProbeDetailViewModel } = $props();

@@ -1,11 +1,11 @@
 import type { NormalizedIncident, NormalizedProbe } from '#lib/types';
-import { STATUS_COLORS, getStatusLabel } from '../../utils/colors.ts';
+import { STATUS_STYLES, getStatusLabel } from '../presentation/status-style.ts';
 import {
 	build24hSlots,
 	buildProbeHistoryEvents,
 	computeProbeHistoryStats
-} from '../../utils/probe-history.ts';
-import { getSourceBadge } from '../../utils/source.ts';
+} from '../../domain/incidents/history.ts';
+import { getSourceBadge } from '../presentation/source-badge.ts';
 import { fetchProbeHistory, localeState, preferencesState } from '#lib/client';
 import { formatDownDuration, mergeProbeDetailIncidents } from './probe-detail-logic.ts';
 
@@ -96,9 +96,9 @@ export class ProbeDetailViewModel {
 		return probe ? getSourceBadge(probe.source, probe.sourceInitials) : null;
 	});
 
-	statusColor = $derived.by(() => {
+	statusStyle = $derived.by(() => {
 		const probe = this.#getProbe();
-		return (probe && STATUS_COLORS[probe.status]) ?? STATUS_COLORS.up;
+		return (probe && STATUS_STYLES[probe.status]) ?? STATUS_STYLES.up;
 	});
 
 	statusLabel = $derived.by(() => {

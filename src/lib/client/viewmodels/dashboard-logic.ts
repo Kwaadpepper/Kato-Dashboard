@@ -4,7 +4,7 @@ import type {
 	NormalizedProbe,
 	ProbeStatus
 } from '#lib/types';
-import { mergeClientIncidents } from '../../utils/incident-queue.ts';
+import { mergeClientIncidents } from '../../domain/incidents/retention.ts';
 
 export interface DashboardLogicState {
 	probes: readonly NormalizedProbe[];

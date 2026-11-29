@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { ProbeDetailViewModel } from '#lib/client/viewmodels/probe-detail.viewmodel.svelte';
 	import { getSlotBgClass } from '#lib/client/viewmodels/probe-detail-logic';
-	import { formatDurationCompact } from '#lib/utils/probe-history';
+	import { formatDurationCompact } from '#lib/shared/duration';
 	import History from 'lucide-svelte/icons/history';
 
 	let { vm }: { vm: ProbeDetailViewModel } = $props();
