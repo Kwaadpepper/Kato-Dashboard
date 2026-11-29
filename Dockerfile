@@ -1,5 +1,5 @@
-# ── Stage 1 : build ──────────────────────────────────────────────────────────
-FROM node:22-alpine AS builder
+# - Stage 1 : build -----------------------------
+FROM node:lts-alpine AS builder
 
 WORKDIR /app
 
@@ -9,8 +9,8 @@ RUN npm install
 COPY . .
 RUN npm run build
 
-# ── Stage 2 : runtime ────────────────────────────────────────────────────────
-FROM node:22-alpine AS runner
+# - Stage 2 : runtime ----------------------------
+FROM node:lts-alpine AS runner
 
 LABEL org.opencontainers.image.title="Kato Dashboard" \
       org.opencontainers.image.description="High-density wallboard monitoring dashboard for desktop and TV screens with zero scroll" \
