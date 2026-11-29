@@ -10,7 +10,7 @@ import type {
  * Wire DTO for a monitoring probe sent from server to client
  * (SSR hydration, SSE `init` / `update`).
  */
-export interface ProbeDTO {
+export type ProbeDTO = Readonly<{
 	id: string;
 	source: ProbeSource;
 	name: string;
@@ -23,4 +23,4 @@ export interface ProbeDTO {
 	group: string | null;
 	criticality: Criticality;
 	downSince?: string;
-}
+}>;

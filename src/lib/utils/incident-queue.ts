@@ -80,7 +80,7 @@ export class IncidentQueueManager {
 	private listeners = new Set<IncidentQueueListener>();
 
 	constructor(
-		initialIncidents: NormalizedIncident[] = [],
+		initialIncidents: readonly NormalizedIncident[] = [],
 		initialScrolling = false,
 		locale: SupportedLocale = 'fr'
 	) {
@@ -136,7 +136,7 @@ export class IncidentQueueManager {
 	 * @param rawIncidents Raw incident list
 	 * @param shouldAnimate True if marquee animation is active
 	 */
-	public setIncidents(rawIncidents: NormalizedIncident[], shouldAnimate = true): void {
+	public setIncidents(rawIncidents: readonly NormalizedIncident[], shouldAnimate = true): void {
 		const active = rawIncidents.filter((inc) => inc.resolvedAt === null);
 		this.lastActiveIncidents = active;
 
@@ -247,7 +247,7 @@ export class IncidentQueueManager {
  * Factory creating a new IncidentQueueManager instance.
  */
 export function createIncidentQueue(
-	initialIncidents: NormalizedIncident[] = [],
+	initialIncidents: readonly NormalizedIncident[] = [],
 	initialScrolling = false,
 	locale: SupportedLocale = 'en'
 ): IncidentQueueManager {
@@ -266,9 +266,9 @@ export const MAX_CLIENT_RESOLVED_INCIDENTS = 1000;
  * than the 24h rolling window (with a hard cap on resolved entries).
  */
 export function mergeClientIncidents(
-	current: NormalizedIncident[],
-	newIncidents: NormalizedIncident[],
-	resolvedIncidentIds: string[],
+	current: readonly NormalizedIncident[],
+	newIncidents: readonly NormalizedIncident[],
+	resolvedIncidentIds: readonly string[],
 	timestampIso: string
 ): NormalizedIncident[] {
 	const nowMs = new Date(timestampIso).getTime();

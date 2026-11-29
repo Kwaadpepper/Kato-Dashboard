@@ -4,7 +4,7 @@ import type { IncidentType } from '../types/incident.type.ts';
  * Wire DTO for an incident sent from server to client
  * (SSR hydration, SSE `init` / `update`, and probe history REST API).
  */
-export interface IncidentDTO {
+export type IncidentDTO = Readonly<{
 	id: string;
 	probeId: string;
 	probeName: string;
@@ -13,13 +13,13 @@ export interface IncidentDTO {
 	resolvedAt: string | null;
 	duration: number | null;
 	cause?: string;
-}
+}>;
 
 /**
  * Response DTO returned by `GET /api/probes/[id]/history`.
  */
-export interface ProbeHistoryResponseDTO {
+export type ProbeHistoryResponseDTO = Readonly<{
 	probeId: string;
 	source: string;
-	incidents: IncidentDTO[];
-}
+	incidents: readonly IncidentDTO[];
+}>;
