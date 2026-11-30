@@ -10,10 +10,13 @@ export const UPTIME_KUMA_INITIALS = 'UK';
 export const UPTIME_KUMA_DEFAULT_POLL_INTERVAL = 60_000;
 export const UPTIME_KUMA_PLACEHOLDER_URL = 'https://kuma.example.com';
 
+const STATUS_PAGE_SLUG_PATTERN = /^[a-zA-Z0-9_-]+$/;
+
 export type UptimeKumaConfig = Readonly<{
 	id: string;
 	baseUrl: string;
-	apiKey?: string;
+	/** Slug of a published Uptime Kuma status page (`/status/<slug>`). */
+	statusPageSlug: string;
 	pollInterval: number;
 }>;
 
@@ -44,7 +47,22 @@ export function parseUptimeKumaConfig(
 		baseUrl = rawUrl.replace(/\/+$/, '');
 	}
 
-	const apiKey = s.get('API_KEY');
+	const rawSlug = s.get('STATUS_PAGE');
+	let statusPageSlug = '';
+	if (!rawSlug) {
+		issues.push({
+			key: s.resolveKey('STATUS_PAGE'),
+			message: `${s.resolveKey('STATUS_PAGE')} is required (slug of a published Uptime Kuma status page)`
+		});
+	} else if (!STATUS_PAGE_SLUG_PATTERN.test(rawSlug)) {
+		issues.push({
+			key: s.resolveKey('STATUS_PAGE'),
+			message: `${s.resolveKey('STATUS_PAGE')} must be a status page slug (letters, digits, - and _), not a URL`
+		});
+	} else {
+		statusPageSlug = rawSlug;
+	}
+
 	const rawPollInterval = s.get('POLL_INTERVAL');
 	const pollParsed = pollIntervalSchema.safeParse(rawPollInterval);
 
@@ -67,7 +85,7 @@ export function parseUptimeKumaConfig(
 		Object.freeze({
 			id: ctx.id,
 			baseUrl,
-			...(apiKey !== undefined ? { apiKey } : {}),
+			statusPageSlug,
 			pollInterval
 		})
 	);

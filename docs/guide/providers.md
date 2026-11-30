@@ -6,15 +6,19 @@ Kato polls your monitoring services from the server and streams live status upda
 
 ## 1. Uptime Kuma
 
-1. In **Uptime Kuma**, open **Settings (⚙️) → API Keys**.
-2. Click **Add API Key** and copy the generated token (`uk1_...`).
-3. Configure Kato:
+Kato reads the public **Status Page API** (`/api/status-page/<slug>` and `/api/status-page/heartbeat/<slug>`). No API key is needed, and it works out of the box on both Uptime Kuma v2 and v3 while capturing exact outage timestamps, groups, latency, and 24h uptime.
+
+1. In **Uptime Kuma**, open **Status Pages → New Status Page** (e.g., slug `global`), add the monitors you want to display, and publish the page.
+2. Configure Kato:
 
 ```dotenv
 UPTIME_KUMA_URL=https://kuma.your-domain.com
-UPTIME_KUMA_API_KEY=uk1_your_secret_token
+UPTIME_KUMA_STATUS_PAGE=global
 UPTIME_KUMA_POLL_INTERVAL=60000
 ```
+
+> [!NOTE]
+> Monitor URLs are only exposed on the status page when **Show URL** is enabled on each monitor. The public API does not expose error messages.
 
 ---
 
@@ -39,11 +43,11 @@ KATO_ADAPTERS=kuma_prod,kuma_lan,robot_main
 
 # Instance 1: Production Uptime Kuma -> Badge "KP"
 ADAPTER_KUMA_PROD_URL=https://kuma.prod.acme.io
-ADAPTER_KUMA_PROD_API_KEY=uk1_prod_token
+ADAPTER_KUMA_PROD_STATUS_PAGE=global
 
 # Instance 2: Internal LAN Uptime Kuma -> Badge "KL"
 ADAPTER_KUMA_LAN_URL=http://192.168.1.50:3001
-ADAPTER_KUMA_LAN_API_KEY=uk1_lan_token
+ADAPTER_KUMA_LAN_STATUS_PAGE=lan
 
 # Instance 3: UptimeRobot -> Badge "RM"
 ADAPTER_ROBOT_MAIN_API_KEY=u987654-secret

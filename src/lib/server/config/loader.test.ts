@@ -109,11 +109,12 @@ describe('Server Config Loader (Hoplite-style Fail-Fast)', () => {
 			KATO_ADAPTERS: 'kuma_prod, kuma_lan, robot_main',
 			ADAPTER_KUMA_PROD_TYPE: 'uptimekuma',
 			ADAPTER_KUMA_PROD_URL: 'https://kuma-prod.acme.com/',
-			ADAPTER_KUMA_PROD_API_KEY: 'token-prod',
+			ADAPTER_KUMA_PROD_STATUS_PAGE: 'prod',
 			ADAPTER_KUMA_PROD_POLL_INTERVAL: '30000',
 
 			ADAPTER_KUMA_LAN_TYPE: 'uptimekuma',
 			ADAPTER_KUMA_LAN_URL: 'http://192.168.1.100:3001',
+			ADAPTER_KUMA_LAN_STATUS_PAGE: 'lan',
 			ADAPTER_KUMA_LAN_POLL_INTERVAL: '10000',
 
 			ADAPTER_ROBOT_MAIN_TYPE: 'uptimerobot',
@@ -128,7 +129,7 @@ describe('Server Config Loader (Hoplite-style Fail-Fast)', () => {
 			config: {
 				id: 'kuma_prod',
 				baseUrl: 'https://kuma-prod.acme.com',
-				apiKey: 'token-prod',
+				statusPageSlug: 'prod',
 				pollInterval: 30000
 			}
 		});
@@ -138,6 +139,7 @@ describe('Server Config Loader (Hoplite-style Fail-Fast)', () => {
 			config: {
 				id: 'kuma_lan',
 				baseUrl: 'http://192.168.1.100:3001',
+				statusPageSlug: 'lan',
 				pollInterval: 10000
 			}
 		});
@@ -157,6 +159,7 @@ describe('Server Config Loader (Hoplite-style Fail-Fast)', () => {
 		const config = loadServerConfig({
 			KATO_ADAPTERS: 'kuma_office, robot_secondary, demo_mock',
 			ADAPTER_KUMA_OFFICE_URL: 'https://office-kuma.lan',
+			ADAPTER_KUMA_OFFICE_STATUS_PAGE: 'office',
 			ADAPTER_ROBOT_SECONDARY_API_KEY: 'key-sec',
 			ADAPTER_DEMO_MOCK_COUNT: '25'
 		});
@@ -176,7 +179,7 @@ describe('Server Config Loader (Hoplite-style Fail-Fast)', () => {
 			UPTIMEROBOT_API_KEY: 'ur-key',
 			UPTIMEROBOT_POLL_INTERVAL: '15000',
 			UPTIME_KUMA_URL: 'https://kuma.internal.lan',
-			UPTIME_KUMA_API_KEY: 'kuma-key'
+			UPTIME_KUMA_STATUS_PAGE: 'global'
 		});
 		assert.equal(multi.adapters.length, 2);
 		assert.equal(multi.adapters[0].type, 'uptimerobot');
@@ -184,7 +187,8 @@ describe('Server Config Loader (Hoplite-style Fail-Fast)', () => {
 
 		const autoDetected = loadServerConfig({
 			UPTIMEROBOT_API_KEY: 'u99999-secret',
-			UPTIME_KUMA_URL: 'https://kuma.mycorp.io'
+			UPTIME_KUMA_URL: 'https://kuma.mycorp.io',
+			UPTIME_KUMA_STATUS_PAGE: 'public'
 		});
 		assert.equal(autoDetected.adapters.length, 2);
 

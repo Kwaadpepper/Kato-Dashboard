@@ -51,7 +51,7 @@ docker run -d --name kato -p 3000:3000 ghcr.io/kwaadpepper/kato-dashboard:latest
 # Connect directly to Uptime Kuma (auto-detected)
 docker run -d --name kato -p 3000:3000 \
   -e UPTIME_KUMA_URL=https://kuma.your-domain.com \
-  -e UPTIME_KUMA_API_KEY=uk1_your_api_key \
+  -e UPTIME_KUMA_STATUS_PAGE=global \
   ghcr.io/kwaadpepper/kato-dashboard:latest
 
 # Connect directly to UptimeRobot (auto-detected)
@@ -75,7 +75,7 @@ services:
       - "3000:3000"
     environment:
       UPTIME_KUMA_URL: "https://kuma.your-domain.com"
-      UPTIME_KUMA_API_KEY: "uk1_your_api_key"
+      UPTIME_KUMA_STATUS_PAGE: "global"
       KATO_DEFAULT_LOCALE: "en" # 'en' or 'fr'
       KATO_DEFAULT_THEME: "dark" # 'dark', 'light', 'amoled', 'auto'
     restart: unless-stopped
@@ -95,10 +95,10 @@ Aggregate multiple Uptime Kuma servers and UptimeRobot accounts with distinct so
 KATO_ADAPTERS=kuma_prod,kuma_lan,robot_main
 
 ADAPTER_KUMA_PROD_URL=https://kuma.prod.acme.io
-ADAPTER_KUMA_PROD_API_KEY=uk1_prod_token
+ADAPTER_KUMA_PROD_STATUS_PAGE=global
 
 ADAPTER_KUMA_LAN_URL=http://192.168.1.50:3001
-ADAPTER_KUMA_LAN_API_KEY=uk1_lan_token
+ADAPTER_KUMA_LAN_STATUS_PAGE=lan
 
 ADAPTER_ROBOT_MAIN_API_KEY=u987654-secret
 ```

@@ -58,7 +58,7 @@ docker run -d --name kato -p 3000:3000 ghcr.io/kwaadpepper/kato-dashboard:latest
 # Or connect directly to Uptime Kuma
 docker run -d --name kato -p 3000:3000 \
   -e UPTIME_KUMA_URL=https://kuma.your-domain.com \
-  -e UPTIME_KUMA_API_KEY=uk1_your_api_key \
+  -e UPTIME_KUMA_STATUS_PAGE=global \
   ghcr.io/kwaadpepper/kato-dashboard:latest
 ```
 

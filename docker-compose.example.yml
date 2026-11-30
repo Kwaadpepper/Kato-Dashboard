@@ -13,7 +13,7 @@ services:
     # Or configure directly via environment variables (adapter is auto-detected!):
     # environment:
     #   UPTIME_KUMA_URL: "https://kuma.your-domain.com"
-    #   UPTIME_KUMA_API_KEY: "uk1_your_api_key"
+    #   UPTIME_KUMA_STATUS_PAGE: "global"
     #   KATO_DEFAULT_LOCALE: "en"
     #   KATO_DEFAULT_THEME: "dark"
     restart: unless-stopped

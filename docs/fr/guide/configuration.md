@@ -9,7 +9,7 @@ Toute la configuration s'effectue par variables d'environnement (`.env`, `docker
 | Variable | Défaut | Description |
 | :--- | :---: | :--- |
 | `UPTIME_KUMA_URL` | `""` | URL de votre serveur Uptime Kuma (active automatiquement Uptime Kuma). |
-| `UPTIME_KUMA_API_KEY` | `""` | Clé API Uptime Kuma (`uk1_...`). |
+| `UPTIME_KUMA_STATUS_PAGE` | `""` | Slug d'une page de statut Uptime Kuma publiée (`/status/<slug>`, requis). |
 | `UPTIME_KUMA_POLL_INTERVAL` | `60000` | Intervalle de rafraîchissement Uptime Kuma en ms. |
 | `UPTIMEROBOT_API_KEY` | `""` | Clé API UptimeRobot (active automatiquement UptimeRobot). |
 | `UPTIMEROBOT_POLL_INTERVAL` | `30000` | Intervalle de rafraîchissement UptimeRobot en ms. |
@@ -24,7 +24,8 @@ Pour chaque `<ALIAS>` déclaré dans `KATO_ADAPTERS` (en majuscules) :
 | :--- | :---: | :--- |
 | `ADAPTER_<ALIAS>_TYPE` | *Auto* | `uptimekuma`, `uptimerobot` ou `mock` (auto-détecté si l'alias contient `kuma` ou `robot`). |
 | `ADAPTER_<ALIAS>_URL` | `""` | URL de base pour `uptimekuma`. |
-| `ADAPTER_<ALIAS>_API_KEY` | `""` | Clé API pour `uptimekuma` ou `uptimerobot`. |
+| `ADAPTER_<ALIAS>_STATUS_PAGE` | `""` | Slug de la page de statut publiée pour `uptimekuma` (requis). |
+| `ADAPTER_<ALIAS>_API_KEY` | `""` | Clé API pour `uptimerobot`. |
 | `ADAPTER_<ALIAS>_POLL_INTERVAL` | `30000` / `60000` | Intervalle de rafraîchissement en ms. |
 
 ---

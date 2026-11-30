@@ -22,7 +22,7 @@ docker run -d \
   --name kato-dashboard \
   -p 3000:3000 \
   -e UPTIME_KUMA_URL=https://kuma.votre-domaine.fr \
-  -e UPTIME_KUMA_API_KEY=uk1_votre_cle_api \
+  -e UPTIME_KUMA_STATUS_PAGE=global \
   ghcr.io/kwaadpepper/kato-dashboard:latest
 
 # UptimeRobot
@@ -48,7 +48,7 @@ services:
       - "3000:3000"
     environment:
       UPTIME_KUMA_URL: "https://kuma.votre-domaine.fr"
-      UPTIME_KUMA_API_KEY: "uk1_votre_cle_api"
+      UPTIME_KUMA_STATUS_PAGE: "global"
       KATO_DEFAULT_LOCALE: "fr"
       KATO_DEFAULT_THEME: "dark"
     restart: unless-stopped

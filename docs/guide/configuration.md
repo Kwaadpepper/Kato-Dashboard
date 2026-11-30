@@ -9,7 +9,7 @@ All configuration is done through environment variables (`.env`, `docker run -e`
 | Variable | Default | Description |
 | :--- | :---: | :--- |
 | `UPTIME_KUMA_URL` | `""` | Base URL of your Uptime Kuma server (auto-enables Uptime Kuma). |
-| `UPTIME_KUMA_API_KEY` | `""` | Uptime Kuma API key (`uk1_...`). |
+| `UPTIME_KUMA_STATUS_PAGE` | `""` | Slug of a published Uptime Kuma status page (`/status/<slug>`, required). |
 | `UPTIME_KUMA_POLL_INTERVAL` | `60000` | Uptime Kuma polling interval in ms. |
 | `UPTIMEROBOT_API_KEY` | `""` | UptimeRobot API key (auto-enables UptimeRobot). |
 | `UPTIMEROBOT_POLL_INTERVAL` | `30000` | UptimeRobot polling interval in ms. |
@@ -24,7 +24,8 @@ For each `<ALIAS>` in `KATO_ADAPTERS` (in uppercase):
 | :--- | :---: | :--- |
 | `ADAPTER_<ALIAS>_TYPE` | *Auto* | `uptimekuma`, `uptimerobot`, or `mock` (auto-detected if alias contains `kuma` or `robot`). |
 | `ADAPTER_<ALIAS>_URL` | `""` | Base URL for `uptimekuma`. |
-| `ADAPTER_<ALIAS>_API_KEY` | `""` | API key for `uptimekuma` or `uptimerobot`. |
+| `ADAPTER_<ALIAS>_STATUS_PAGE` | `""` | Published status page slug for `uptimekuma` (required). |
+| `ADAPTER_<ALIAS>_API_KEY` | `""` | API key for `uptimerobot`. |
 | `ADAPTER_<ALIAS>_POLL_INTERVAL` | `30000` / `60000` | Polling interval in ms. |
 
 ---
