@@ -5,6 +5,20 @@ All notable changes to `kato-dashboard` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.0] - 2026-11-30
+
+### Breaking Changes
+- **Uptime Kuma adapter switched to the public Status Page API**: Prometheus `/metrics` scraping and `UPTIME_KUMA_API_KEY` / `ADAPTER_<ALIAS>_API_KEY` have been removed. Uptime Kuma now requires a published status page slug via `UPTIME_KUMA_STATUS_PAGE` (or `ADAPTER_<ALIAS>_STATUS_PAGE`), works out of the box on both Uptime Kuma v2 and v3 without credentials, and uses stable numeric monitor IDs (`<prefix>:<monitor_id>`).
+
+### Added
+- **Exact between-poll outage capture**: Kato now captures short outages that start and end between two polling cycles with exact provider timestamps across both UptimeRobot (`GET /v3/incidents`) and Uptime Kuma (`GET /api/status-page/heartbeat/<slug>`).
+- **Richer Uptime Kuma telemetry**: exposes monitor groups, full-precision 24h uptime (`uptime24h` with SSE jitter guard), latest heartbeat `ping` and `lastCheck`, startup loading of active/resolved incidents (`downSince`), 24h in-memory incident retention beyond Kuma's 100-beat window, and `startTruncated` protection for long outages.
+- **Compose healthcheck for Podman/OCI**: added explicit `healthcheck` configuration against `/api/health` in `docker-compose.example.yml` and Quick Start guides.
+
+### Fixed
+- **UptimeRobot v3 probe history**: migrated `fetchProbeHistory` from the removed `/monitors/{id}/logs` endpoint (HTTP `404`) to `GET /incidents?monitor_id=...&started_after=...`.
+- **Cross-layer incident deduplication**: extracted pure overlap/reconciliation rules in `domain/incidents/reconcile.ts`, replaced superseded polled incidents with canonical provider IDs in `DashboardService`, propagated `removedIncidentIds` over SSE, and unified merging in `ProbeHistoryService` and the probe detail modal.
+
 ## [1.6.0] - 2026-11-29
 
 ### Added
@@ -75,6 +89,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Initial release of **Kato Dashboard**: high-density zero-scroll monitoring wallboard with adaptive grid sizing, smart outage prioritization, 24/7 TV mode (`?tv=1`), real-time SSE streaming, 24h probe detail inspector, audio alerts, configurable clock and incident marquee, bilingual EN/FR UI, RGAA/WCAG keyboard navigation, password authentication, and GHCR Docker publishing workflow.
 
+[1.7.0]: https://github.com/Kwaadpepper/kato-dashboard/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/Kwaadpepper/kato-dashboard/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/Kwaadpepper/kato-dashboard/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/Kwaadpepper/kato-dashboard/compare/v1.3.0...v1.4.0

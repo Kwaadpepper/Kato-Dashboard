@@ -3,12 +3,26 @@
 Kato Dashboard suit le [Versioning Sémantique (SemVer)](https://semver.org/lang/fr/). Chaque version taguée publie automatiquement les images Docker correspondantes sur GitHub Container Registry :
 
 - **Dernière version stable** : `ghcr.io/kwaadpepper/kato-dashboard:latest`
-- **Branche mineure figée** : `ghcr.io/kwaadpepper/kato-dashboard:1.6`
-- **Version exacte figée** : `ghcr.io/kwaadpepper/kato-dashboard:1.6.0`
+- **Branche mineure figée** : `ghcr.io/kwaadpepper/kato-dashboard:1.7`
+- **Version exacte figée** : `ghcr.io/kwaadpepper/kato-dashboard:1.7.0`
 
 Retrouvez toutes les archives et notes sur [GitHub Releases](https://github.com/Kwaadpepper/kato-dashboard/releases) ou consultez le [Changelog technique complet (EN)](/changelog).
 
 ---
+
+## v1.7.0 — 2026-11-30
+
+### Changement majeur (Breaking Change)
+- **Uptime Kuma 100 % API publique Status Page** : suppression du scraping Prometheus `/metrics` et des variables `UPTIME_KUMA_API_KEY` / `ADAPTER_<ALIAS>_API_KEY`. Uptime Kuma requiert désormais le slug d'une page de statut publiée (`UPTIME_KUMA_STATUS_PAGE` ou `ADAPTER_<ALIAS>_STATUS_PAGE`), fonctionne nativement sur Kuma v2 et v3 sans authentification, et utilise des identifiants numériques stables (`<prefix>:<monitor_id>`).
+
+### Nouveautés
+- **Capture des micro-coupures entre deux polls** : les pannes plus courtes que l'intervalle de polling sont désormais capturées avec leurs horodatages exacts côté UptimeRobot (`GET /v3/incidents`) et Uptime Kuma (`GET /api/status-page/heartbeat/<slug>`).
+- **Données Uptime Kuma enrichies** : récupération des groupes de sondes, de l'uptime 24 h pleine précision (`uptime24h` avec garde anti-jitter SSE), de la latence (`ping`), du `lastCheck`, des pannes en cours dès le démarrage (`downSince`), avec rétention 24 h en mémoire et protection des pannes longues tronquées.
+- **Healthcheck Compose (Docker & Podman/OCI)** : ajout du bloc `healthcheck` sur `/api/health` dans `docker-compose.example.yml` et les guides de démarrage rapide.
+
+### Corrections
+- **Historique UptimeRobot v3** : migration de `fetchProbeHistory` depuis `/monitors/{id}/logs` (HTTP `404`) vers `GET /incidents?monitor_id=...&started_after=...`.
+- **Déduplication complète des incidents** : réconciliation pure partagée (`domain/incidents/reconcile.ts`), remplacement des incidents approximatifs par l'ID canonique fournisseur dans `DashboardService`, propagation `removedIncidentIds` en SSE et fusion sans doublon dans la modale de détail.
 
 ## v1.6.0 — 2026-11-29
 
