@@ -33,18 +33,27 @@ const urMonitorSchema = z.object({
 
 type URMonitor = z.infer<typeof urMonitorSchema>;
 
-/** Zod schema for a monitor log entry returned by Uptime Robot REST API v3. */
-const urMonitorLogSchema = z.object({
-	type: z.number(),
-	datetime: z.string(),
-	duration: z.number().optional(),
-	reason: z
-		.object({
-			code: z.union([z.string(), z.number()]).optional(),
-			detail: z.string().optional()
-		})
-		.optional()
+/** Zod schema for an incident returned by Uptime Robot REST API v3 (GET /incidents). */
+const urIncidentSchema = z.object({
+	id: z.union([z.number(), z.string()]),
+	status: z.string().optional(),
+	type: z.string().optional(),
+	cause: z.union([z.number(), z.string()]).optional(),
+	reason: z.string().optional(),
+	monitor: z.object({
+		id: z.union([z.number(), z.string()]),
+		friendlyName: z.string().optional()
+	}),
+	startedAt: z.string(),
+	resolvedAt: z.string().nullable().optional(),
+	duration: z.number().nullable().optional()
 });
+
+type URIncident = z.infer<typeof urIncidentSchema>;
+
+/** Overlap kept when polling /incidents so outages straddling two checks are never lost. */
+const INCIDENT_LOOKBACK_MS = 10 * 60 * 1000;
+const INCIDENT_MAX_PAGES = 10;
 
 const urPaginationSchema = z.object({
 	next_cursor: z.string().optional(),
@@ -62,7 +71,7 @@ function urResponseSchema<T extends z.ZodTypeAny>(dataSchema: T) {
 }
 
 const urMonitorsResponseSchema = urResponseSchema(z.array(urMonitorSchema));
-const urMonitorLogsResponseSchema = urResponseSchema(z.array(urMonitorLogSchema));
+const urIncidentsResponseSchema = urResponseSchema(z.array(urIncidentSchema));
 
 /**
  * Uptime Robot v3 adapter for Kato Dashboard.
@@ -185,84 +194,151 @@ export class UptimeRobotAdapter extends BaseMonitoringAdapter {
 		}
 	}
 
+	/** Time of the last successful /incidents sync, used to bound the next lookup. */
+	private lastIncidentSync: Temporal.Instant | null = null;
+
 	/**
-	 * Fetches recent 24h incident history for a probe via GET /monitors/{id}/logs,
+	 * Returns remote incidents since `since` (all monitors), merged with in-memory tracking.
+	 * Remote incidents carry the exact start/end reported by Uptime Robot, so outages shorter
+	 * than the polling interval are preserved.
+	 */
+	override async fetchIncidents(since: Temporal.Instant): Promise<StoredIncident[]> {
+		const memory = await super.fetchIncidents(since);
+		try {
+			const remote = await this.fetchRemoteIncidents(since);
+			this.lastIncidentSync = Temporal.Now.instant();
+			return this.mergeIncidents(remote, memory);
+		} catch (err) {
+			this.logger.warn('Failed to fetch remote incidents:', err);
+			return memory;
+		}
+	}
+
+	/**
+	 * Incidents that started and ended between two polls and were never observed as DOWN.
+	 * Consumed by the poller after every cycle.
+	 */
+	override async fetchMissedIncidents(): Promise<StoredIncident[]> {
+		const now = Temporal.Now.instant();
+		const since = this.lastIncidentSync
+			? Temporal.Instant.fromEpochMilliseconds(
+					this.lastIncidentSync.epochMilliseconds - INCIDENT_LOOKBACK_MS
+				)
+			: Temporal.Instant.fromEpochMilliseconds(now.epochMilliseconds - INCIDENT_LOOKBACK_MS);
+		try {
+			const remote = await this.fetchRemoteIncidents(since);
+			this.lastIncidentSync = now;
+			return remote.filter((i) => i.resolvedAt !== null);
+		} catch (err) {
+			this.logger.warn('Failed to fetch remote incidents:', err);
+			return [];
+		}
+	}
+
+	/**
+	 * Fetches recent 24h incident history for a probe via GET /incidents?monitor_id=...,
 	 * mapping directly into domain StoredIncident objects.
 	 */
 	override async fetchProbeHistory(probeId: ProbeId): Promise<StoredIncident[]> {
 		const numericId = probeId.replace(`${this.idPrefix}:`, '');
 		const now = Temporal.Now.instant();
-		const sinceMs = now.epochMilliseconds - 24 * 60 * 60 * 1000;
-		const probeName = this.cachedProbes.get(probeId)?.name || probeId;
-		const incidents: StoredIncident[] = [];
+		const since = Temporal.Instant.fromEpochMilliseconds(now.epochMilliseconds - 24 * 60 * 60 * 1000);
+		let incidents: StoredIncident[] = [];
 
 		try {
-			const response = await this.request(
-				`/monitors/${numericId}/logs`,
-				urMonitorLogsResponseSchema
-			);
-
-			if (Array.isArray(response.data)) {
-				for (const log of response.data) {
-					if (log.type !== 1) continue;
-
-					const startedAt = parseInstant(log.datetime, now);
-					if (startedAt.epochMilliseconds < sinceMs) continue;
-
-					const durationSec =
-						typeof log.duration === 'number' && log.duration > 0 ? Math.round(log.duration) : null;
-					const resolvedAt =
-						durationSec !== null
-							? Temporal.Instant.fromEpochMilliseconds(
-									startedAt.epochMilliseconds + durationSec * 1000
-								)
-							: null;
-
-					const causeDetail = log.reason?.detail || '';
-					const causeCode = log.reason?.code ? String(log.reason.code) : '';
-					const separator = causeCode && causeDetail ? ' - ' : '';
-					const cause =
-						causeCode || causeDetail
-							? `${causeCode}${separator}${causeDetail}`
-							: undefined;
-
-					incidents.push({
-						id: toIncidentId(probeId, startedAt),
-						probeId,
-						probeName,
-						type: 'down',
-						startedAt,
-						resolvedAt,
-						duration:
-							durationSec !== null ? Temporal.Duration.from({ seconds: durationSec }) : null,
-						cause
-					});
-				}
-			}
+			incidents = await this.fetchRemoteIncidents(since, numericId);
 		} catch (err) {
-			this.logger.warn(`Failed to fetch remote logs for ${probeId}:`, err);
+			this.logger.warn(`Failed to fetch remote incidents for ${probeId}:`, err);
 		}
 
-		// Merge active outage from memory if remote logs don't include an open one
-		const active = this.downMonitors.get(probeId);
-		if (active && !incidents.some((i) => i.resolvedAt === null)) {
-			incidents.unshift({
-				id: active.incidentId,
-				probeId,
-				probeName: active.probeName,
-				type: 'down',
-				startedAt: active.startedAt,
-				resolvedAt: null,
-				duration: null,
-				cause: 'Confirmed ongoing outage'
-			});
+		return this.mergeIncidents(incidents, this.getMemoryProbeHistory(probeId));
+	}
+
+	private async fetchRemoteIncidents(
+		since: Temporal.Instant,
+		monitorId?: string
+	): Promise<StoredIncident[]> {
+		const now = Temporal.Now.instant();
+		const raw: URIncident[] = [];
+		let cursor: string | undefined;
+
+		for (let page = 0; page < INCIDENT_MAX_PAGES; page++) {
+			const params = new URLSearchParams({ started_after: since.toString() });
+			if (monitorId) params.set('monitor_id', monitorId);
+			if (cursor) params.set('cursor', cursor);
+
+			const response = await this.request(
+				`/incidents?${params.toString()}`,
+				urIncidentsResponseSchema
+			);
+			if (Array.isArray(response.data)) raw.push(...response.data);
+
+			cursor = response.pagination?.next_cursor;
+			if (!response.pagination?.has_more || !cursor) break;
 		}
 
-		if (incidents.length === 0) {
-			return this.getMemoryProbeHistory(probeId);
+		const result: StoredIncident[] = [];
+		for (const inc of raw) {
+			const mapped = this.mapRemoteIncident(inc, now);
+			if (mapped) result.push(mapped);
 		}
+		return result;
+	}
 
-		return incidents.sort(
+	private mapRemoteIncident(inc: URIncident, now: Temporal.Instant): StoredIncident | null {
+		if (inc.type && inc.type.toLowerCase() !== 'downtime') return null;
+
+		const probeId = toProbeId(this.idPrefix, inc.monitor.id);
+		const startedAt = parseInstant(inc.startedAt, now);
+		const resolvedAt = inc.resolvedAt ? parseInstant(inc.resolvedAt, now) : null;
+		const durationSec =
+			resolvedAt !== null
+				? typeof inc.duration === 'number' && inc.duration > 0
+					? Math.round(inc.duration)
+					: Math.max(
+							1,
+							Math.round((resolvedAt.epochMilliseconds - startedAt.epochMilliseconds) / 1000)
+						)
+				: null;
+
+		const rawName = inc.monitor.friendlyName || this.cachedProbes.get(probeId)?.name || probeId;
+		const cause = inc.reason
+			? inc.cause !== undefined && String(inc.cause) !== inc.reason
+				? `${inc.cause} - ${inc.reason}`
+				: inc.reason
+			: undefined;
+
+		return {
+			id: toIncidentId(probeId, startedAt),
+			probeId,
+			probeName: this.cachedProbes.get(probeId)?.name || this.parseNameAndGroup(rawName).name,
+			type: 'down',
+			startedAt,
+			resolvedAt,
+			duration: durationSec !== null ? Temporal.Duration.from({ seconds: durationSec }) : null,
+			...(cause ? { cause } : {})
+		};
+	}
+
+	/**
+	 * Merges remote (authoritative timestamps) and in-memory incidents.
+	 * A memory incident overlapping a remote one for the same probe is the same outage seen
+	 * through polling, so the remote entry wins.
+	 */
+	private mergeIncidents(remote: StoredIncident[], memory: StoredIncident[]): StoredIncident[] {
+		const slackMs = Math.max(this.pollIntervalMs, 60_000) * 2;
+		const kept = memory.filter(
+			(m) =>
+				!remote.some(
+					(r) =>
+						r.probeId === m.probeId &&
+						m.startedAt.epochMilliseconds <=
+							(r.resolvedAt?.epochMilliseconds ?? Number.POSITIVE_INFINITY) + slackMs &&
+						(m.resolvedAt?.epochMilliseconds ?? Number.POSITIVE_INFINITY) >=
+							r.startedAt.epochMilliseconds - slackMs
+				)
+		);
+		return [...remote, ...kept].sort(
 			(a, b) => b.startedAt.epochMilliseconds - a.startedAt.epochMilliseconds
 		);
 	}

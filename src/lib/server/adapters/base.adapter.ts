@@ -58,6 +58,8 @@ export abstract class BaseMonitoringAdapter implements MonitoringAdapter {
 	protected cachedProbes: Map<ProbeId, StoredProbe> = new Map();
 	protected readonly downMonitors: Map<ProbeId, ActiveIncidentInfo> = new Map();
 	protected resolvedIncidents: StoredIncident[] = [];
+	/** Incidents inferred between two polls, drained by the poller via fetchMissedIncidents(). */
+	protected missedIncidents: StoredIncident[] = [];
 
 	protected readonly logger: Logger;
 	protected readonly pollIntervalMs: number;
@@ -114,6 +116,15 @@ export abstract class BaseMonitoringAdapter implements MonitoringAdapter {
 		return incidents.sort(
 			(a, b) => b.startedAt.epochMilliseconds - a.startedAt.epochMilliseconds
 		);
+	}
+
+	/**
+	 * Drains incidents detected between two polls. Default: those queued by the adapter itself.
+	 */
+	async fetchMissedIncidents(): Promise<StoredIncident[]> {
+		const drained = this.missedIncidents;
+		this.missedIncidents = [];
+		return drained;
 	}
 
 	/**
@@ -210,7 +221,7 @@ export abstract class BaseMonitoringAdapter implements MonitoringAdapter {
 			});
 		}
 
-		for (const resolved of this.resolvedIncidents) {
+		for (const resolved of [...this.resolvedIncidents, ...this.missedIncidents]) {
 			if (resolved.probeId === probeId) {
 				incidents.push({ ...resolved });
 			}

@@ -22,6 +22,9 @@ const INCIDENT_ROLLING_WINDOW_MS = 24 * 60 * 60 * 1000;
  */
 const RESPONSE_TIME_JITTER_THRESHOLD_MS = 20;
 
+/** Tolerance when matching a provider incident to one already tracked from polling. */
+const MISSED_INCIDENT_SLACK_MS = 2 * 60 * 1000;
+
 export type DeltaCallback = (delta: DashboardDomainDelta) => void;
 
 /**
@@ -89,6 +92,60 @@ export class DashboardService {
 				this.incidents.set(inc.id, inc);
 			}
 		}
+	}
+
+	/**
+	 * Ingests resolved incidents that occurred between two polls (never seen as DOWN).
+	 * Incidents already known (same id, or overlapping a tracked incident of the same probe)
+	 * are refined in place with the provider's more precise timestamps instead of duplicated.
+	 *
+	 * @returns The produced domain delta, or null if nothing new was added.
+	 */
+	ingestMissedIncidents(missed: StoredIncident[]): DashboardDomainDelta | null {
+		const now = Temporal.Now.instant();
+		const newIncidents: StoredIncident[] = [];
+
+		for (const inc of missed) {
+			if (inc.resolvedAt === null || this.incidents.has(inc.id)) continue;
+
+			const overlapping = Array.from(this.incidents.values()).find(
+				(local) =>
+					local.probeId === inc.probeId &&
+					local.type === inc.type &&
+					local.startedAt.epochMilliseconds <=
+						inc.resolvedAt!.epochMilliseconds + MISSED_INCIDENT_SLACK_MS &&
+					(local.resolvedAt?.epochMilliseconds ?? Number.POSITIVE_INFINITY) >=
+						inc.startedAt.epochMilliseconds - MISSED_INCIDENT_SLACK_MS
+			);
+
+			if (overlapping) {
+				if (overlapping.resolvedAt !== null) {
+					overlapping.startedAt = inc.startedAt;
+					overlapping.resolvedAt = inc.resolvedAt;
+					overlapping.duration = inc.duration;
+					if (inc.cause) overlapping.cause = inc.cause;
+				}
+				continue;
+			}
+
+			this.incidents.set(inc.id, inc);
+			newIncidents.push(inc);
+		}
+
+		if (newIncidents.length === 0) return null;
+
+		this.purgeOldIncidents(now);
+		this.lastUpdate = now;
+
+		const delta: DashboardDomainDelta = {
+			changed: [],
+			removedProbeIds: [],
+			newIncidents,
+			resolvedIncidentIds: [],
+			timestamp: now
+		};
+		this.notifySubscribers(delta);
+		return delta;
 	}
 
 	// ============================================================================

@@ -51,8 +51,15 @@ export function startPolling(
 				? delta.changed.length + delta.newIncidents.length + delta.resolvedIncidentIds.length
 				: 0;
 
+			let missedCount = 0;
+			if (typeof adapter.fetchMissedIncidents === 'function') {
+				const missed = await adapter.fetchMissedIncidents();
+				missedCount = dashboard.ingestMissedIncidents(missed)?.newIncidents.length ?? 0;
+			}
+
 			pollerLog.info(
-				`Polled ${probes.length} probes, ${changes} changes - adapter: ${adapter.name}`
+				`Polled ${probes.length} probes, ${changes + missedCount} changes - adapter: ${adapter.name}` +
+					(missedCount > 0 ? ` (${missedCount} between-poll incident(s))` : '')
 			);
 		} catch (err) {
 			// Non-blocking: log error and preserve state

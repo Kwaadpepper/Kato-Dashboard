@@ -110,6 +110,11 @@ export interface MonitoringAdapter {
   fetchProbes(): Promise<StoredProbe[]>;
   /** Fetches domain incidents occurring since a given Temporal.Instant */
   fetchIncidents(since: Temporal.Instant): Promise<StoredIncident[]>;
+  /**
+   * Optional: returns resolved incidents that happened between two polls and were never
+   * observed as DOWN (outages shorter than the polling interval). Called after each poll.
+   */
+  fetchMissedIncidents?(): Promise<StoredIncident[]>;
   /** Returns the polling interval in milliseconds */
   getPollingInterval(): number;
   /** Optional probe-level domain history fetcher for detailed view */

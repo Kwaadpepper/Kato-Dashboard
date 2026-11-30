@@ -1,3 +1,4 @@
+import { toIncidentId } from '../../../types/incident.type.ts';
 import {
 	toProbeId,
 	toProbeResponseTime,
@@ -26,6 +27,10 @@ interface ParsedMetric {
 	value: number;
 }
 
+/** Kuma 1d uptime ratio drops smaller than this are float noise, not an outage. */
+const RATIO_DROP_EPSILON = 1e-6;
+const SECONDS_PER_DAY = 86_400;
+
 /**
  * UptimeKuma adapter for Kato Dashboard — parses Prometheus /metrics directly into domain models.
  */
@@ -35,6 +40,8 @@ export class UptimeKumaAdapter extends BaseMonitoringAdapter {
 
 	private readonly apiKey: string;
 	private readonly baseUrl: string;
+	/** Previous 1d uptime ratio per probe, used to detect outages shorter than the poll interval. */
+	private readonly previousRatios = new Map<ProbeId, number>();
 
 	protected get defaultPrefix(): string {
 		return UPTIME_KUMA_DEFAULT_PREFIX;
@@ -71,6 +78,7 @@ export class UptimeKumaAdapter extends BaseMonitoringAdapter {
 			const text = await this.fetchMetricsText();
 			const statuses = this.parseMetricLines(text, 'monitor_status');
 			const responseTimes = this.parseMetricLines(text, 'monitor_response_time');
+			const ratios1d = this.parseMetricLines(text, 'monitor_uptime_ratio', { window: '1d' });
 
 			const now = Temporal.Now.instant();
 			const newProbesMap = new Map<ProbeId, StoredProbe>();
@@ -86,8 +94,17 @@ export class UptimeKumaAdapter extends BaseMonitoringAdapter {
 						? toProbeResponseTime(rawRt)
 						: null;
 
+				const hadDownTracked = this.downMonitors.has(probeId);
+				const resolvedBefore = this.resolvedIncidents.length;
 				this.trackIncidentState(probeId, metric.name, status, now);
 				if (status === 'down') currentDownIds.add(probeId);
+
+				this.inferMissedOutage(probeId, metric.name, status, ratios1d[key]?.value, now, {
+					observedDown:
+						hadDownTracked ||
+						status === 'down' ||
+						this.resolvedIncidents.length > resolvedBefore
+				});
 
 				const downSince = this.downMonitors.get(probeId)?.startedAt;
 
@@ -149,6 +166,44 @@ export class UptimeKumaAdapter extends BaseMonitoringAdapter {
 		}
 	}
 
+	/**
+	 * Uptime Kuma exposes no incident history through its Prometheus endpoint, so an outage that
+	 * starts and ends between two polls leaves monitor_status untouched. Its 1d uptime ratio,
+	 * however, drops (1 down minute ≈ 1/1440). When the ratio drops while the probe was never
+	 * observed down, record a micro-outage whose duration is estimated from the drop.
+	 */
+	private inferMissedOutage(
+		probeId: ProbeId,
+		probeName: string,
+		status: ProbeStatus,
+		ratio: number | undefined,
+		now: Temporal.Instant,
+		ctx: { observedDown: boolean }
+	): void {
+		if (ratio === undefined) return;
+		const previous = this.previousRatios.get(probeId);
+		this.previousRatios.set(probeId, ratio);
+
+		if (previous === undefined || ctx.observedDown || status === 'paused') return;
+		const drop = previous - ratio;
+		if (drop <= RATIO_DROP_EPSILON) return;
+
+		const durationSec = Math.max(1, Math.round(drop * SECONDS_PER_DAY));
+		const startedAt = Temporal.Instant.fromEpochMilliseconds(
+			now.epochMilliseconds - durationSec * 1000
+		);
+		this.missedIncidents.push({
+			id: toIncidentId(probeId, startedAt),
+			probeId,
+			probeName,
+			type: 'down',
+			startedAt,
+			resolvedAt: now,
+			duration: Temporal.Duration.from({ seconds: durationSec }),
+			cause: 'Micro-outage between two polls (estimated from the 24h uptime ratio)'
+		});
+	}
+
 	private async fetchMetricsText(): Promise<string> {
 		const headers: Record<string, string> = { Accept: 'text/plain' };
 		if (this.apiKey) {
@@ -164,7 +219,11 @@ export class UptimeKumaAdapter extends BaseMonitoringAdapter {
 		return response.text();
 	}
 
-	private parseMetricLines(text: string, metricName: string): Record<string, ParsedMetric> {
+	private parseMetricLines(
+		text: string,
+		metricName: string,
+		requiredLabels: Record<string, string> = {}
+	): Record<string, ParsedMetric> {
 		const result: Record<string, ParsedMetric> = {};
 		const prefix = `${metricName}{`;
 
@@ -182,6 +241,7 @@ export class UptimeKumaAdapter extends BaseMonitoringAdapter {
 			if (Number.isNaN(value)) continue;
 
 			const labels = this.parseLabels(labelStr);
+			if (Object.entries(requiredLabels).some(([k, v]) => labels[k] !== v)) continue;
 			const name = labels['monitor_name'] || '';
 			if (!name) continue;
 
