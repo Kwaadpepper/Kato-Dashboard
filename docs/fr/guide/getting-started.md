@@ -51,6 +51,12 @@ services:
       UPTIME_KUMA_STATUS_PAGE: "global"
       KATO_DEFAULT_LOCALE: "fr"
       KATO_DEFAULT_THEME: "dark"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
     restart: unless-stopped
 ```
 
