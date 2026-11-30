@@ -147,14 +147,22 @@ describe('Server Domain -> DTO mappers', () => {
 			removedProbeIds: [],
 			newIncidents: [storedInc],
 			resolvedIncidentIds: [],
+			removedIncidentIds: [],
 			timestamp: now
 		};
 
 		const deltaDto = toDashboardDeltaDTO(domainDelta);
 		assert.equal('removedProbeIds' in deltaDto, false);
+		assert.equal('removedIncidentIds' in deltaDto, false);
 		assert.equal(deltaDto.changed.length, 1);
 		assert.equal(deltaDto.newIncidents.length, 1);
 		assert.equal(deltaDto.timestamp, '2026-11-29T12:00:00Z');
+
+		const deltaWithRemovedInc = toDashboardDeltaDTO({
+			...domainDelta,
+			removedIncidentIds: [storedInc.id]
+		});
+		assert.deepEqual(deltaWithRemovedInc.removedIncidentIds, [storedInc.id]);
 
 		assert.deepEqual(toHeartbeatDTO(now), { timestamp: '2026-11-29T12:00:00Z' });
 	});
@@ -224,6 +232,7 @@ describe('Server Domain -> DTO mappers', () => {
 			removedProbeIds: [toProbeId('mock', 1)],
 			newIncidents: [],
 			resolvedIncidentIds: [],
+			removedIncidentIds: [],
 			timestamp: now
 		};
 

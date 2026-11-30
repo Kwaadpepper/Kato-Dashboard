@@ -20,6 +20,7 @@ export type DashboardDeltaDTO = Readonly<{
 	removedProbeIds?: readonly string[];
 	newIncidents: readonly IncidentDTO[];
 	resolvedIncidentIds: readonly string[];
+	removedIncidentIds?: readonly string[];
 	timestamp: string;
 }>;
 

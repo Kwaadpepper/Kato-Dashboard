@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { incidentIdSchema } from '../../types/incident.type.ts';
+import { incidentIdSchema, toIncidentId } from '../../types/incident.type.ts';
 import {
 	toProbeId,
 	toProbeResponseTime,
@@ -260,5 +260,145 @@ describe('DashboardService lifecycle and domain behavior', () => {
 		const openIncidents = store.getIncidents().filter((i) => i.resolvedAt === null);
 		assert.equal(openIncidents.length, 1);
 		assert.equal(openIncidents[0].id, 'init:down:1');
+		assert.equal(store.getProbe(probeId)?.downSince?.toString(), startedAt.toString());
+	});
+
+	it('ingests between-poll incidents once and emits a delta', () => {
+		store.reset();
+		const deltas: unknown[] = [];
+		const unsub = store.subscribe((d) => deltas.push(d));
+		const probeId = toProbeId('robot_ldc', 1);
+		const startedAt = Temporal.Instant.from('2026-11-30T12:59:23Z');
+		const resolvedAt = Temporal.Instant.from('2026-11-30T12:59:58Z');
+		const inc = {
+			id: toIncidentId(probeId, startedAt),
+			probeId,
+			probeName: 'Site',
+			type: 'down' as const,
+			startedAt,
+			resolvedAt,
+			duration: Temporal.Duration.from({ seconds: 35 })
+		};
+
+		const first = store.ingestMissedIncidents([inc]);
+		assert.equal(first?.newIncidents.length, 1);
+		assert.deepEqual(first?.removedIncidentIds, []);
+		assert.equal(store.ingestMissedIncidents([inc]), null);
+		assert.equal(store.getIncidents().length, 1);
+		assert.equal(deltas.length, 1);
+		unsub();
+	});
+
+	it('replaces an overlapping polled incident with the canonical provider id and emits removedIncidentIds', () => {
+		store.reset();
+		const probeId = toProbeId('robot_ldc', 1);
+		const polledStart = Temporal.Instant.from('2026-11-30T12:59:50Z');
+		const polledEnd = Temporal.Instant.from('2026-11-30T13:00:50Z');
+		const polledId = toIncidentId(probeId, polledStart);
+		store.loadInitialIncidents([
+			{
+				id: polledId,
+				probeId,
+				probeName: 'Site',
+				type: 'down',
+				startedAt: polledStart,
+				resolvedAt: polledEnd,
+				duration: Temporal.Duration.from({ seconds: 60 })
+			}
+		]);
+
+		const exactStart = Temporal.Instant.from('2026-11-30T12:59:23Z');
+		const exactEnd = Temporal.Instant.from('2026-11-30T12:59:58Z');
+		const exactId = toIncidentId(probeId, exactStart);
+
+		const delta = store.ingestMissedIncidents([
+			{
+				id: exactId,
+				probeId,
+				probeName: 'Site',
+				type: 'down',
+				startedAt: exactStart,
+				resolvedAt: exactEnd,
+				duration: Temporal.Duration.from({ seconds: 35 }),
+				cause: '333333 - Connection Timeout'
+			}
+		]);
+
+		assert.ok(delta !== null);
+		assert.deepEqual(delta.removedIncidentIds, [polledId]);
+		assert.equal(delta.newIncidents.length, 1);
+		assert.equal(delta.newIncidents[0].id, exactId);
+
+		const all = store.getIncidents();
+		assert.equal(all.length, 1);
+		assert.equal(all[0].id, exactId);
+		assert.equal(all[0].startedAt.toString(), '2026-11-30T12:59:23Z');
+		assert.equal(all[0].duration?.total('seconds'), 35);
+	});
+
+	it('refines resolvedAt when an incident with the same id was closed at poll time', () => {
+		store.reset();
+		const probeId = toProbeId('kuma_prs', 9);
+		const start = Temporal.Instant.from('2026-11-30T13:15:07Z');
+		const id = toIncidentId(probeId, start);
+		store.loadInitialIncidents([
+			{
+				id,
+				probeId,
+				probeName: 'Miniflux',
+				type: 'down',
+				startedAt: start,
+				resolvedAt: Temporal.Instant.from('2026-11-30T13:16:30Z'),
+				duration: Temporal.Duration.from({ seconds: 83 })
+			}
+		]);
+
+		const exactEnd = Temporal.Instant.from('2026-11-30T13:16:07Z');
+		const delta = store.ingestMissedIncidents([
+			{
+				id,
+				probeId,
+				probeName: 'Miniflux',
+				type: 'down',
+				startedAt: start,
+				resolvedAt: exactEnd,
+				duration: Temporal.Duration.from({ seconds: 60 })
+			}
+		]);
+
+		assert.equal(delta?.newIncidents.length, 1);
+		assert.deepEqual(delta?.removedIncidentIds, []);
+		assert.equal(store.getIncidents()[0].resolvedAt?.toString(), '2026-11-30T13:16:07Z');
+		assert.equal(store.getIncidents()[0].duration?.total('seconds'), 60);
+	});
+
+	it('filters sub-threshold uptime float jitter while propagating real drops and 100% transitions', () => {
+		store.reset();
+		const probeId = toProbeId('kuma_prs', 9);
+		store.updateProbes([makeProbe({ id: probeId, uptime24h: toUptimePercentage(99.9305) })], 'kuma_prs');
+
+		const microDrift = store.updateProbes(
+			[makeProbe({ id: probeId, uptime24h: toUptimePercentage(99.931) })],
+			'kuma_prs'
+		);
+		assert.equal(microDrift, null);
+
+		const realChange = store.updateProbes(
+			[makeProbe({ id: probeId, uptime24h: toUptimePercentage(99.92) })],
+			'kuma_prs'
+		);
+		assert.equal(realChange?.changed.length, 1);
+
+		const backTo100 = store.updateProbes(
+			[makeProbe({ id: probeId, uptime24h: toUptimePercentage(100) })],
+			'kuma_prs'
+		);
+		assert.equal(backTo100?.changed.length, 1);
+
+		const dropFrom100 = store.updateProbes(
+			[makeProbe({ id: probeId, uptime24h: toUptimePercentage(99.999) })],
+			'kuma_prs'
+		);
+		assert.equal(dropFrom100?.changed.length, 1);
 	});
 });

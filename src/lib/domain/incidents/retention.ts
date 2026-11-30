@@ -21,7 +21,8 @@ export function mergeClientIncidents(
 	current: readonly NormalizedIncident[],
 	newIncidents: readonly NormalizedIncident[],
 	resolvedIncidentIds: readonly string[],
-	timestampIso: string
+	timestampIso: string,
+	removedIncidentIds: readonly string[] = []
 ): NormalizedIncident[] {
 	const nowMs = new Date(timestampIso).getTime();
 	const cutoffMs = Number.isNaN(nowMs)
@@ -30,6 +31,10 @@ export function mergeClientIncidents(
 	const effectiveNowMs = Number.isNaN(nowMs) ? Date.now() : nowMs;
 
 	const incidentMap = new Map<string, NormalizedIncident>(current.map((i) => [i.id, i]));
+
+	for (const removedId of removedIncidentIds) {
+		incidentMap.delete(removedId);
+	}
 
 	for (const newInc of newIncidents) {
 		incidentMap.set(newInc.id, newInc);

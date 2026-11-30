@@ -34,6 +34,26 @@ describe('mergeProbeDetailIncidents', () => {
 		assert.equal(out[0]?.probeName, 'API');
 	});
 
+	it('deduplicates overlapping SSE and server incidents with different ids', () => {
+		const sse = [
+			inc('polled', '2026-11-30T13:15:18Z', {
+				type: 'down',
+				resolvedAt: '2026-11-30T13:16:18Z'
+			})
+		];
+		const server = [
+			inc('exact', '2026-11-30T13:15:07Z', {
+				type: 'down',
+				resolvedAt: '2026-11-30T13:16:07Z',
+				cause: 'Connection Timeout'
+			})
+		];
+		const out = mergeProbeDetailIncidents(probe, sse, server, false);
+		assert.equal(out.length, 1);
+		assert.equal(out[0]?.id, 'exact');
+		assert.equal(out[0]?.cause, 'Connection Timeout');
+	});
+
 	it('sorts newest first', () => {
 		const sse = [inc('old', '2026-01-01T00:00:00Z')];
 		const server = [inc('new', '2026-03-01T00:00:00Z'), inc('mid', '2026-02-01T00:00:00Z')];

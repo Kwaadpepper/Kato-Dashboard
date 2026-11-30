@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import { mergeAuthoritativeIncidents } from '../../../domain/incidents/reconcile.ts';
 import { toIncidentId, type StoredIncident } from '../../../types/incident.type.ts';
 import {
 	toProbeId,
@@ -327,20 +328,7 @@ export class UptimeRobotAdapter extends BaseMonitoringAdapter {
 	 */
 	private mergeIncidents(remote: StoredIncident[], memory: StoredIncident[]): StoredIncident[] {
 		const slackMs = Math.max(this.pollIntervalMs, 60_000) * 2;
-		const kept = memory.filter(
-			(m) =>
-				!remote.some(
-					(r) =>
-						r.probeId === m.probeId &&
-						m.startedAt.epochMilliseconds <=
-							(r.resolvedAt?.epochMilliseconds ?? Number.POSITIVE_INFINITY) + slackMs &&
-						(m.resolvedAt?.epochMilliseconds ?? Number.POSITIVE_INFINITY) >=
-							r.startedAt.epochMilliseconds - slackMs
-				)
-		);
-		return [...remote, ...kept].sort(
-			(a, b) => b.startedAt.epochMilliseconds - a.startedAt.epochMilliseconds
-		);
+		return mergeAuthoritativeIncidents(remote, memory, slackMs);
 	}
 
 	// ============================================================================

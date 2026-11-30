@@ -116,6 +116,7 @@ describe('EventStreamService', () => {
 			removedProbeIds: [toProbeId('mock', 1)],
 			newIncidents: [],
 			resolvedIncidentIds: [],
+			removedIncidentIds: [],
 			timestamp: Temporal.Instant.from('2026-11-29T12:01:00Z')
 		};
 		stub.emitDelta(delta);
@@ -190,6 +191,7 @@ describe('EventStreamService', () => {
 			removedProbeIds: [],
 			newIncidents: [],
 			resolvedIncidentIds: [],
+			removedIncidentIds: [],
 			timestamp: Temporal.Instant.from('2026-11-29T12:02:00Z')
 		});
 

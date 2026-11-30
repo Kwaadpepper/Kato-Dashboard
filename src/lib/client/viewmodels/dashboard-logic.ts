@@ -119,13 +119,15 @@ export function applyDashboardDelta(
 	if (
 		delta.newIncidents.length > 0 ||
 		delta.resolvedIncidentIds.length > 0 ||
+		(delta.removedIncidentIds?.length ?? 0) > 0 ||
 		nextIncidents.some((i) => i.resolvedAt !== null)
 	) {
 		nextIncidents = mergeClientIncidents(
 			nextIncidents,
 			delta.newIncidents,
 			delta.resolvedIncidentIds,
-			delta.timestamp
+			delta.timestamp,
+			delta.removedIncidentIds ?? []
 		);
 	}
 

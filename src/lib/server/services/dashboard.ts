@@ -1,3 +1,7 @@
+import {
+	INCIDENT_OVERLAP_SLACK_MS,
+	incidentsOverlap
+} from '../../domain/incidents/reconcile.ts';
 import type { DashboardDomainDelta, DashboardSnapshot } from '../../types/dashboard.type.ts';
 import {
 	toIncidentId,
@@ -22,8 +26,11 @@ const INCIDENT_ROLLING_WINDOW_MS = 24 * 60 * 60 * 1000;
  */
 const RESPONSE_TIME_JITTER_THRESHOLD_MS = 20;
 
-/** Tolerance when matching a provider incident to one already tracked from polling. */
-const MISSED_INCIDENT_SLACK_MS = 2 * 60 * 1000;
+/**
+ * Tolerance threshold for uptime percentage jitter (in percentage points).
+ * Preserves full domain precision while avoiding noisy SSE deltas on minute-to-minute float drift.
+ */
+const UPTIME_JITTER_THRESHOLD_PCT = 0.005;
 
 export type DeltaCallback = (delta: DashboardDomainDelta) => void;
 
@@ -95,35 +102,45 @@ export class DashboardService {
 	}
 
 	/**
-	 * Ingests resolved incidents that occurred between two polls (never seen as DOWN).
-	 * Incidents already known (same id, or overlapping a tracked incident of the same probe)
-	 * are refined in place with the provider's more precise timestamps instead of duplicated.
+	 * Ingests resolved incidents reported by a provider (including outages shorter than the
+	 * polling interval). If an already-stored resolved incident overlaps the incoming outage
+	 * under a different (polled/estimated) id, it is replaced with the canonical provider entry
+	 * and the superseded id is emitted in `removedIncidentIds` so SSE clients stay deduplicated.
 	 *
-	 * @returns The produced domain delta, or null if nothing new was added.
+	 * @returns The produced domain delta, or null if nothing changed.
 	 */
 	ingestMissedIncidents(missed: StoredIncident[]): DashboardDomainDelta | null {
 		const now = Temporal.Now.instant();
 		const newIncidents: StoredIncident[] = [];
+		const removedIncidentIds: IncidentId[] = [];
 
 		for (const inc of missed) {
-			if (inc.resolvedAt === null || this.incidents.has(inc.id)) continue;
+			if (inc.resolvedAt === null) continue;
 
-			const overlapping = Array.from(this.incidents.values()).find(
-				(local) =>
-					local.probeId === inc.probeId &&
-					local.type === inc.type &&
-					local.startedAt.epochMilliseconds <=
-						inc.resolvedAt!.epochMilliseconds + MISSED_INCIDENT_SLACK_MS &&
-					(local.resolvedAt?.epochMilliseconds ?? Number.POSITIVE_INFINITY) >=
-						inc.startedAt.epochMilliseconds - MISSED_INCIDENT_SLACK_MS
+			const existingById = this.incidents.get(inc.id);
+			if (existingById) {
+				if (
+					existingById.resolvedAt !== null &&
+					(existingById.resolvedAt.epochMilliseconds !== inc.resolvedAt.epochMilliseconds ||
+						existingById.startedAt.epochMilliseconds !== inc.startedAt.epochMilliseconds ||
+						(inc.cause && existingById.cause !== inc.cause))
+				) {
+					this.incidents.set(inc.id, inc);
+					newIncidents.push(inc);
+				}
+				continue;
+			}
+
+			const overlapping = Array.from(this.incidents.values()).find((local) =>
+				incidentsOverlap(local, inc, INCIDENT_OVERLAP_SLACK_MS)
 			);
 
 			if (overlapping) {
 				if (overlapping.resolvedAt !== null) {
-					overlapping.startedAt = inc.startedAt;
-					overlapping.resolvedAt = inc.resolvedAt;
-					overlapping.duration = inc.duration;
-					if (inc.cause) overlapping.cause = inc.cause;
+					this.incidents.delete(overlapping.id);
+					this.incidents.set(inc.id, inc);
+					removedIncidentIds.push(overlapping.id);
+					newIncidents.push(inc);
 				}
 				continue;
 			}
@@ -132,7 +149,7 @@ export class DashboardService {
 			newIncidents.push(inc);
 		}
 
-		if (newIncidents.length === 0) return null;
+		if (newIncidents.length === 0 && removedIncidentIds.length === 0) return null;
 
 		this.purgeOldIncidents(now);
 		this.lastUpdate = now;
@@ -142,6 +159,7 @@ export class DashboardService {
 			removedProbeIds: [],
 			newIncidents,
 			resolvedIncidentIds: [],
+			removedIncidentIds,
 			timestamp: now
 		};
 		this.notifySubscribers(delta);
@@ -168,6 +186,7 @@ export class DashboardService {
 		const removedProbeIds: ProbeId[] = [];
 		const newIncidents: StoredIncident[] = [];
 		const resolvedIncidentIds: IncidentId[] = [];
+		const removedIncidentIds: IncidentId[] = [];
 
 		// - 0. Removal detection for target source ---------------
 		const incomingIds = new Set(probes.map((p) => p.id));
@@ -198,7 +217,8 @@ export class DashboardService {
 
 			if (!existing) {
 				if (incoming.status === 'down' && !incoming.downSince) {
-					incoming.downSince = now;
+					const openInc = this.findOpenIncident(incoming.id, 'down');
+					incoming.downSince = openInc ? openInc.startedAt : now;
 				}
 				this.probes.set(incoming.id, incoming);
 				changed.push(incoming);
@@ -206,7 +226,7 @@ export class DashboardService {
 				if (incoming.status === 'down' || incoming.status === 'degraded') {
 					const targetType = incoming.status === 'down' ? 'down' : 'degraded';
 					if (!this.hasOpenIncident(incoming.id, targetType)) {
-						const incident = this.openIncident(incoming, now);
+						const incident = this.openIncident(incoming, incoming.downSince ?? now);
 						this.incidents.set(incident.id, incident);
 						newIncidents.push(incident);
 					}
@@ -218,7 +238,7 @@ export class DashboardService {
 			if (existing.status === 'down' && incoming.status === 'down') {
 				incoming.downSince = existing.downSince ?? now;
 			} else if (incoming.status === 'down' && existing.status !== 'down') {
-				incoming.downSince = now;
+				incoming.downSince = incoming.downSince ?? now;
 			} else if (incoming.status !== 'down') {
 				delete incoming.downSince;
 			}
@@ -229,7 +249,8 @@ export class DashboardService {
 				incoming.responseTime
 			);
 			const uptimeChanged =
-				existing.uptime24h !== incoming.uptime24h || existing.uptime7d !== incoming.uptime7d;
+				hasUptimeChanged(existing.uptime24h, incoming.uptime24h) ||
+				hasUptimeChanged(existing.uptime7d, incoming.uptime7d);
 
 			if (statusChanged || responseTimeChanged || uptimeChanged) {
 				changed.push(incoming);
@@ -248,7 +269,7 @@ export class DashboardService {
 						}
 						const targetType = incoming.status === 'down' ? 'down' : 'degraded';
 						if (!this.hasOpenIncident(incoming.id, targetType)) {
-							const incident = this.openIncident(incoming, now);
+							const incident = this.openIncident(incoming, incoming.downSince ?? now);
 							this.incidents.set(incident.id, incident);
 							newIncidents.push(incident);
 						}
@@ -275,7 +296,8 @@ export class DashboardService {
 			changed.length === 0 &&
 			removedProbeIds.length === 0 &&
 			newIncidents.length === 0 &&
-			resolvedIncidentIds.length === 0
+			resolvedIncidentIds.length === 0 &&
+			removedIncidentIds.length === 0
 		) {
 			return null;
 		}
@@ -285,6 +307,7 @@ export class DashboardService {
 			removedProbeIds,
 			newIncidents,
 			resolvedIncidentIds,
+			removedIncidentIds,
 			timestamp: now
 		};
 
@@ -313,17 +336,24 @@ export class DashboardService {
 	// PRIVATE METHODS
 	// ============================================================================
 
-	private hasOpenIncident(probeId: ProbeId, type?: 'down' | 'degraded'): boolean {
+	private findOpenIncident(
+		probeId: ProbeId,
+		type?: 'down' | 'degraded'
+	): StoredIncident | undefined {
 		for (const incident of this.incidents.values()) {
 			if (
 				incident.probeId === probeId &&
 				incident.resolvedAt === null &&
 				(type === undefined || incident.type === type)
 			) {
-				return true;
+				return incident;
 			}
 		}
-		return false;
+		return undefined;
+	}
+
+	private hasOpenIncident(probeId: ProbeId, type?: 'down' | 'degraded'): boolean {
+		return this.findOpenIncident(probeId, type) !== undefined;
 	}
 
 	private openIncident(probe: StoredProbe, now: Temporal.Instant): StoredIncident {
@@ -388,6 +418,13 @@ function hasResponseTimeChanged(a: number | null, b: number | null): boolean {
 	if (a === null && b === null) return false;
 	if (a === null || b === null) return true;
 	return Math.abs(a - b) > RESPONSE_TIME_JITTER_THRESHOLD_MS;
+}
+
+function hasUptimeChanged(a: number | null, b: number | null): boolean {
+	if (a === null && b === null) return false;
+	if (a === null || b === null) return true;
+	if ((a === 100) !== (b === 100)) return true;
+	return Math.abs(a - b) >= UPTIME_JITTER_THRESHOLD_PCT;
 }
 
 export const dashboardService = new DashboardService(probeStore, incidentStore, sourceStore);

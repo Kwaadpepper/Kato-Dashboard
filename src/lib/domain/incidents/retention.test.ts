@@ -113,4 +113,30 @@ describe('domain/incidents/retention', () => {
 			true
 		);
 	});
+
+	it('removes superseded incident ids when replacing a polled incident with an exact provider one', () => {
+		const polled = {
+			id: 'inc:p1:polled',
+			probeId: 'p1',
+			probeName: 'API',
+			type: 'down' as const,
+			startedAt: '2026-11-30T13:15:18.000Z',
+			resolvedAt: '2026-11-30T13:16:18.000Z',
+			duration: 60
+		};
+		const exact = {
+			...polled,
+			id: 'inc:p1:exact',
+			startedAt: '2026-11-30T13:15:07.000Z',
+			resolvedAt: '2026-11-30T13:16:07.000Z'
+		};
+
+		const merged = mergeClientIncidents([polled], [exact], [], '2026-11-30T13:17:00.000Z', [
+			polled.id
+		]);
+		assert.deepEqual(
+			merged.map((i) => i.id),
+			['inc:p1:exact']
+		);
+	});
 });

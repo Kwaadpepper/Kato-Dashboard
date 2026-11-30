@@ -1,10 +1,11 @@
 import type { NormalizedIncident, NormalizedProbe, SupportedLocale } from '#lib/types';
+import { mergeAuthoritativeIncidents } from '../../domain/incidents/reconcile.ts';
 import { anonymizeIncidentCause, getAnonymousBlueprint } from '../../domain/probes/anonymize.ts';
 import { formatDurationCompact } from '../../shared/duration.ts';
 
 /**
  * Merges local real-time (SSE) incidents of a probe with the server history.
- * Server entries win on id collision. Result is sorted newest first.
+ * Authoritative server entries supersede overlapping local entries. Result is sorted newest first.
  */
 export function mergeProbeDetailIncidents(
 	probe: NormalizedProbe | null,
@@ -13,23 +14,22 @@ export function mergeProbeDetailIncidents(
 	isAnonymized: boolean
 ): NormalizedIncident[] {
 	if (!probe) return [];
-	const base = sseIncidents.filter((i) => i.probeId === probe.id);
+	const base = sseIncidents
+		.filter((i) => i.probeId === probe.id)
+		.map((inc) => ({ ...inc, probeName: probe.name }));
 	if (!serverIncidents || serverIncidents.length === 0) return base;
 
 	const blueprint = getAnonymousBlueprint(probe.id);
-	const map = new Map<string, NormalizedIncident>();
-	for (const inc of base) map.set(inc.id, { ...inc, probeName: probe.name });
-	for (const inc of serverIncidents) {
+	const normalizedServer = serverIncidents.map((inc) => {
 		const cause = isAnonymized ? anonymizeIncidentCause(inc.cause, blueprint) : inc.cause;
-		map.set(inc.id, {
+		return {
 			...inc,
 			probeName: probe.name,
 			...(cause !== undefined ? { cause } : {})
-		});
-	}
-	return Array.from(map.values()).sort(
-		(a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()
-	);
+		};
+	});
+
+	return mergeAuthoritativeIncidents(normalizedServer, base);
 }
 
 /** Formats how long a probe has been down; `recentLabel` is used when unknown. */

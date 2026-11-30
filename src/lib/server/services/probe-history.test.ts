@@ -127,4 +127,58 @@ describe('ProbeHistoryService', () => {
 		assert.equal(storeOnly.source, 'store');
 		assert.equal(storeOnly.incidents.length, 1);
 	});
+
+	it('deduplicates overlapping polled and authoritative provider incidents with different ids', async () => {
+		const historyStore = new HistoryStore();
+		const dashboard = createDashboard();
+		const now = Temporal.Instant.from('2026-11-30T14:00:00Z');
+		const probeId = toProbeId('kuma_prs', 9);
+
+		const polledStart = Temporal.Instant.from('2026-11-30T13:15:18Z');
+		const polledEnd = Temporal.Instant.from('2026-11-30T13:16:18Z');
+		dashboard.loadInitialIncidents([
+			{
+				id: toIncidentId(probeId, polledStart),
+				probeId,
+				probeName: 'Miniflux',
+				type: 'down',
+				startedAt: polledStart,
+				resolvedAt: polledEnd,
+				duration: Temporal.Duration.from({ seconds: 60 })
+			}
+		]);
+
+		const exactStart = Temporal.Instant.from('2026-11-30T13:15:07.174Z');
+		const exactEnd = Temporal.Instant.from('2026-11-30T13:16:07.200Z');
+		const exactId = toIncidentId(probeId, exactStart);
+
+		const adapter: MonitoringAdapter = {
+			name: 'kuma_prs',
+			type: toProbeType('uptimekuma'),
+			initialize: async () => {},
+			fetchProbes: async () => [],
+			fetchIncidents: async () => [],
+			getPollingInterval: () => 30_000,
+			fetchProbeHistory: async () => [
+				{
+					id: exactId,
+					probeId,
+					probeName: 'Miniflux',
+					type: 'down',
+					startedAt: exactStart,
+					resolvedAt: exactEnd,
+					duration: Temporal.Duration.from({ seconds: 60 })
+				}
+			]
+		};
+
+		const service = new ProbeHistoryService(historyStore, dashboard, {
+			getForProbe: () => adapter
+		});
+
+		const history = await service.getHistory(probeId, now);
+		assert.equal(history.incidents.length, 1);
+		assert.equal(history.incidents[0].id, exactId);
+		assert.equal(history.incidents[0].startedAt.toString(), '2026-11-30T13:15:07.174Z');
+	});
 });

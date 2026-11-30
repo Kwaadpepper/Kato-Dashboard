@@ -1,4 +1,5 @@
-import type { IncidentId, ProbeHistory, StoredIncident } from '../../types/incident.type.ts';
+import { mergeAuthoritativeIncidents } from '../../domain/incidents/reconcile.ts';
+import type { ProbeHistory, StoredIncident } from '../../types/incident.type.ts';
 import type { ProbeId } from '../../types/probe.type.ts';
 import { HistoryStore, historyStore } from '../stores/history.ts';
 import { Temporal } from '../../shared/temporal.ts';
@@ -54,19 +55,9 @@ export class ProbeHistoryService {
 			}
 		}
 
-		// 3. Merge with live domain incidents from DashboardService (adapter entries override same ID)
+		// 3. Merge with live domain incidents from DashboardService (authoritative adapter entries win)
 		const liveMatches = this.dashboard.getIncidents().filter((i) => i.probeId === probeId);
-		const merged = new Map<IncidentId, StoredIncident>();
-		for (const inc of liveMatches) {
-			merged.set(inc.id, inc);
-		}
-		for (const inc of adapterIncidents) {
-			merged.set(inc.id, inc);
-		}
-
-		const incidents = Array.from(merged.values()).sort(
-			(a, b) => b.startedAt.epochMilliseconds - a.startedAt.epochMilliseconds
-		);
+		const incidents = mergeAuthoritativeIncidents(adapterIncidents, liveMatches);
 
 		// 4. Cache in HistoryStore
 		this.history.set(probeId, incidents, now);

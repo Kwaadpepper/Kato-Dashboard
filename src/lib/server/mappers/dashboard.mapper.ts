@@ -33,6 +33,9 @@ export function toDashboardDeltaDTO(delta: DashboardDomainDelta): DashboardDelta
 		...(delta.removedProbeIds.length > 0 ? { removedProbeIds: delta.removedProbeIds } : {}),
 		newIncidents: delta.newIncidents.map(toIncidentDTO),
 		resolvedIncidentIds: delta.resolvedIncidentIds,
+		...(delta.removedIncidentIds.length > 0
+			? { removedIncidentIds: delta.removedIncidentIds }
+			: {}),
 		timestamp: delta.timestamp.toString()
 	};
 }

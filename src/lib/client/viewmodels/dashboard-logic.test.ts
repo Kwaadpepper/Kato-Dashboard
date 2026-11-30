@@ -221,4 +221,29 @@ describe('applyDashboardDelta', () => {
 		const resolvedActive = res.incidents.find((i) => i.id === 'active-inc');
 		assert.equal(resolvedActive?.resolvedAt, '2026-11-29T10:05:00.000Z');
 	});
+
+	it('replaces superseded incidents when delta carries removedIncidentIds', () => {
+		const polled = makeIncident('polled-inc', 'p1', '2026-11-29T10:01:00.000Z', '2026-11-29T10:00:18.000Z');
+		const exact = makeIncident('exact-inc', 'p1', '2026-11-29T10:00:58.000Z', '2026-11-29T10:00:07.000Z');
+
+		const res = applyDashboardDelta(
+			{
+				probes: [makeProbe('p1')],
+				previousStatuses: { p1: 'up' },
+				incidents: [polled],
+				selectedProbe: null,
+				lastUpdate: '2026-11-29T10:01:00.000Z'
+			},
+			makeDelta({
+				newIncidents: [exact],
+				removedIncidentIds: ['polled-inc'],
+				timestamp: '2026-11-29T10:01:30.000Z'
+			})
+		);
+
+		assert.deepEqual(
+			res.incidents.map((i) => i.id),
+			['exact-inc']
+		);
+	});
 });

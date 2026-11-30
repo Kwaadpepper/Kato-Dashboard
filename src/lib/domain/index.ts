@@ -16,6 +16,13 @@ export {
 	type ProbeHistoryStats
 } from './incidents/history.ts';
 export {
+	INCIDENT_OVERLAP_SLACK_MS,
+	incidentInstantMs,
+	incidentsOverlap,
+	mergeAuthoritativeIncidents,
+	type IncidentOverlapLike
+} from './incidents/reconcile.ts';
+export {
 	CLIENT_INCIDENT_RETENTION_MS,
 	INCIDENT_RETENTION_MS,
 	MAX_CLIENT_RESOLVED_INCIDENTS,

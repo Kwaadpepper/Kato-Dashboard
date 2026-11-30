@@ -23,6 +23,7 @@ export interface DashboardDomainDelta {
 	removedProbeIds: ProbeId[];
 	newIncidents: StoredIncident[];
 	resolvedIncidentIds: IncidentId[];
+	removedIncidentIds: IncidentId[];
 	timestamp: Temporal.Instant;
 }
 

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { afterEach, describe, it } from 'node:test';
+import { toProbeId } from '../../../types/probe.type.ts';
 import { EnvConfigSource } from '../../config/source.ts';
 import type { Logger } from '../../services/logger.ts';
 import { UptimeRobotAdapter } from './adapter.ts';
@@ -175,6 +176,71 @@ describe('Uptime Robot provider', () => {
 			assert.equal(customAdapter.initials, 'UR');
 			assert.equal(customAdapter.idPrefix, 'robot_main');
 			assert.equal(customAdapter.getPollingInterval(), 60_000);
+		});
+
+		const realFetch = globalThis.fetch;
+		afterEach(() => {
+			globalThis.fetch = realFetch;
+		});
+
+		const sampleIncident = {
+			id: '385776829134043746',
+			status: 'Resolved',
+			type: 'Downtime',
+			cause: 333333,
+			reason: 'Connection Timeout',
+			monitor: { id: 800909655, friendlyName: 'www.volailles-ardeche.fr' },
+			startedAt: '2026-11-30T12:59:23.452Z',
+			resolvedAt: '2026-11-30T12:59:58.452Z',
+			duration: 35
+		};
+
+		it('reports a short between-poll outage via GET /incidents with exact timestamps', async () => {
+			const calls: string[] = [];
+			globalThis.fetch = (async (input: string | URL | Request) => {
+				calls.push(String(input));
+				return Response.json({ data: [sampleIncident] });
+			}) as typeof fetch;
+
+			const adapter = new UptimeRobotAdapter(
+				{
+					id: 'robot_ldc',
+					apiKey: 'k',
+					baseUrl: 'https://api.ur.test/v3',
+					pollInterval: 60_000
+				},
+				noopLogger
+			);
+
+			const missed = await adapter.fetchMissedIncidents();
+			assert.equal(missed.length, 1);
+			assert.equal(missed[0].probeId, 'robot_ldc:800909655');
+			assert.equal(missed[0].startedAt.toString(), '2026-11-30T12:59:23.452Z');
+			assert.equal(missed[0].duration?.total('seconds'), 35);
+			assert.equal(missed[0].cause, '333333 - Connection Timeout');
+			assert.match(calls[0], /\/incidents\?started_after=/);
+		});
+
+		it('queries GET /incidents scoped to the monitor for fetchProbeHistory', async () => {
+			const calls: string[] = [];
+			globalThis.fetch = (async (input: string | URL | Request) => {
+				calls.push(String(input));
+				return Response.json({ data: [sampleIncident] });
+			}) as typeof fetch;
+
+			const adapter = new UptimeRobotAdapter(
+				{
+					id: 'robot_ldc',
+					apiKey: 'k',
+					baseUrl: 'https://api.ur.test/v3',
+					pollInterval: 60_000
+				},
+				noopLogger
+			);
+
+			const history = await adapter.fetchProbeHistory(toProbeId('robot_ldc', 800909655));
+			assert.equal(history.length, 1);
+			assert.match(calls[0], /monitor_id=800909655/);
 		});
 	});
 });
